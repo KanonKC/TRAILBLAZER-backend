@@ -1,0 +1,85 @@
+name: Deploy backend
+
+# Replaces the Jenkins pipeline. Deploys to the VPS over SSH on push to main.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy (empty = latest main)
+        default: ""
+      build_app:
+        description: Rebuild the application container
+        type: boolean
+        default: true
+      migrate_db:
+        description: Run Prisma migrations
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      APP_DIR: ${{ vars.APP_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Set build version
+        run: echo "BUILD_VERSION=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Sync source to VPS
+        run: |
+          rsync -az --delete --exclude '.git' --exclude '.env' \
+            ./ "$SSH_USER@$SSH_HOST:$APP_DIR/"
+
+      - name: Setup environment file
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          printf '%s\n' "$ENV_FILE" | ssh "$SSH_USER@$SSH_HOST" \
+            "umask 077 && cat > '$APP_DIR/.env'"
+
+      - name: Run container
+        run: |
+          BUILD_FLAG=""
+          if [ "${{ inputs.build_app != false }}" = "true" ]; then BUILD_FLAG="--build"; fi
+          ssh "$SSH_USER@$SSH_HOST" \
+            "cd '$APP_DIR' && BUILD_VERSION=$BUILD_VERSION docker compose up -d $BUILD_FLAG"
+
+      - name: Migrate database
+        if: ${{ inputs.migrate_db != false }}
+        run: |
+          ssh "$SSH_USER@$SSH_HOST" "cd '$APP_DIR' && \
+            for i in \$(seq 1 30); do \
+              docker compose ps app --format '{{.Status}}' | grep -q Up && break; sleep 1; \
+            done && docker compose exec -T app npx prisma migrate deploy"
+
+      - name: Cleanup environment file
+        if: always()
+        run: ssh "$SSH_USER@$SSH_HOST" "rm -f '$APP_DIR/.env'"
+
