@@ -295,6 +295,11 @@ export default class FirstWordService {
             }
         }
 
+        // Test chatters (id "0") are not real viewers, so they stay out of the Recap rankings.
+        const greetedViewer = e.chatter_user_id !== "0"
+            ? { twitchId: e.chatter_user_id, name: e.chatter_user_name }
+            : undefined
+
         logger.info({ message: "Found custom reply", data: { firstWord, chatterId: e.chatter_user_id } });
         const customReply = await this.firstWordRepository.getCustomReplyByTwitchId(firstWord.id, e.chatter_user_id, transactionId)
 
@@ -324,6 +329,7 @@ export default class FirstWordService {
                 userId: user.id,
                 widgetSlug: WidgetTypeSlug.FIRST_WORD,
                 widgetId: firstWord.widget.id,
+                actor: greetedViewer,
                 payload: { audioKey, volume: audioVolume },
                 effects: message
                     ? [{ type: "chat", senderId, broadcasterId: e.broadcaster_user_id, message }]
@@ -345,7 +351,7 @@ export default class FirstWordService {
         }
 
         logger.info({ message: "First word greeting sent, increasing widget triggered count", data: { widgetId: firstWord.widget.id } });
-        await this.widgetService.increaseTriggeredCount(firstWord.widget.id, transactionId)
+        await this.widgetService.increaseTriggeredCount(firstWord.widget.id, transactionId, greetedViewer)
     }
 
     /**

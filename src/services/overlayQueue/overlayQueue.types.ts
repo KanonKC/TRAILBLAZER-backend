@@ -1,4 +1,5 @@
 import { WidgetTypeSlug } from "@/services/constant"
+import { ActivationActor } from "@/repositories/widget/request"
 
 /**
  * A side effect that belongs to an event and therefore must fire at the same
@@ -34,6 +35,8 @@ export interface OverlayJob<P = unknown> {
     widgetSlug: WidgetTypeSlug
     /** Widget row id, so the trigger counter increments when it actually shows. */
     widgetId?: string
+    /** Viewer behind this activation, recorded for the yearly Recap. */
+    actor?: ActivationActor
     enqueuedAt: number
     expiresAt: number
     transactionId?: string
@@ -65,6 +68,7 @@ export interface EnqueueInput<P = unknown> {
     payload: P
     effects?: OverlayEffect[]
     widgetId?: string
+    actor?: ActivationActor
     durationMs?: number
     awaitsAck?: boolean
     /** Optional short-lived guard against the exact same trigger twice. */
