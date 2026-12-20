@@ -1,6 +1,6 @@
 import TLogger, { Layer } from "@/logging/logger";
 import { Widget } from "generated/prisma/client";
-import { ListWidgetFilters, UpdateWidget } from "./request";
+import { ActivationActor, ListWidgetFilters, UpdateWidget } from "./request";
 import { prisma } from "@/libs/prisma";
 import { ExtendedWidget } from "./response";
 import { Pagination } from "@/services/response";
@@ -208,15 +208,24 @@ export default class WidgetRepository {
         } catch (error) { contextLogger.error({ message: "Widget enable transaction failed", error: error as Error }); throw error; }
     }
 
-    async increaseTriggeredCount(id: string, transactionId?: string): Promise<void> {
+    async increaseTriggeredCount(id: string, transactionId?: string, actor?: ActivationActor): Promise<void> {
         try {
-        await prisma.widget.update({
-            where: { id },
-            data: { triggered_count: {
-                increment: 1
-            } }
-        })
-    } catch (error) {
+            await prisma.$transaction(async (transaction) => {
+                const widget = await transaction.widget.update({
+                    where: { id },
+                    data: { triggered_count: { increment: 1 } },
+                    select: { owner_id: true, widget_type_slug: true },
+                });
+                await transaction.widgetActivationLog.create({
+                    data: {
+                        owner_id: widget.owner_id,
+                        widget_type_slug: widget.widget_type_slug,
+                        actor_twitch_id: actor?.twitchId ?? null,
+                        actor_name: actor?.name ?? null,
+                    },
+                });
+            });
+        } catch (error) {
             logger.setContext("repository.widget.increaseTriggeredCount", transactionId).error({ message: "increaseTriggeredCount failed", error: error as Error });
             throw error;
         }

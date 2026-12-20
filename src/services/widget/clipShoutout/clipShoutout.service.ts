@@ -94,6 +94,11 @@ export default class ClipShoutoutService {
             return
         }
 
+        // Test raids (chatter id "0") are not real viewers, so they stay out of the Recap rankings.
+        const raider = event.chatter_user_id !== "0"
+            ? { twitchId: event.raid.user_id, name: event.raid.user_name }
+            : undefined
+
         // Check if the raid has already been raided (Twitch sometimes sends duplicate events)
         const cooldownCacheKey = `clip_shoutout:shoutout_cooldown:${event.broadcaster_user_id}:${event.raid.user_id}`
         const cachedCooldown = await redis.get(cooldownCacheKey)
@@ -189,7 +194,7 @@ export default class ClipShoutoutService {
             }
             await this.runImmediateEffects(bare, csConfig.delay_ms)
             logger.info({ message: "Clip shoutout triggered, increasing widget triggered count", data: { widgetId: csConfig.widget_id } });
-            this.widgetService.increaseTriggeredCount(csConfig.widget_id, transactionId)
+            this.widgetService.increaseTriggeredCount(csConfig.widget_id, transactionId, raider)
             return
         }
 
@@ -204,6 +209,7 @@ export default class ClipShoutoutService {
             userId: csConfig.widget.owner_id,
             widgetSlug: WidgetTypeSlug.CLIP_SHOUTOUT,
             widgetId: csConfig.widget_id,
+            actor: raider,
             payload: { clipId: clip.id, durationSeconds: clip.durationSeconds },
             // The shoutout, the chat reply and the clip all belong to this raid,
             // so they fire together when the clip actually rolls.
