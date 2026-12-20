@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { ForbiddenError, NotFoundError } from "@/errors";
 import redis, { TTL } from "@/libs/redis";
 import TLogger, { Layer } from "@/logging/logger";
-import { ListWidgetFilters, UpdateWidget } from "@/repositories/widget/request";
+import { ActivationActor, ListWidgetFilters, UpdateWidget } from "@/repositories/widget/request";
 import WidgetRepository from "@/repositories/widget/widget.repository";
 import UserService from "../user/user.service";
 import { ListResponse, Pagination } from "../response";
@@ -302,11 +302,11 @@ export default class WidgetService {
         return { total_quota, used_quota, remaining_quota };
     }
 
-    async increaseTriggeredCount(id: string, transactionId?: string): Promise<void> {
+    async increaseTriggeredCount(id: string, transactionId?: string, actor?: ActivationActor): Promise<void> {
         let logger: TLogger = this.logger;
         logger = this.logger.setContext("service.widget.increaseTriggeredCount", transactionId);
         try {
-            await this.widgetRepository.increaseTriggeredCount(id, transactionId)
+            await this.widgetRepository.increaseTriggeredCount(id, transactionId, actor)
             await redis.del(`widget:${id}`)
             logger.info({ message: "Increase Widget triggered count", data: { widgetId: id } });
         } catch (err) {

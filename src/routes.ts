@@ -45,6 +45,9 @@ import RandomDbdPerkService from './services/widget/randomDbdPerk/randomDbdPerk.
 import RandomDBDKillerService from './services/widget/randomDBDKiller/randomDBDKiller.service';
 import UserService from './services/user/user.service';
 import WidgetService from './services/widget/widget.service';
+import RecapRepository from './repositories/recap/recap.repository';
+import RecapService from './services/recap/recap.service';
+import RecapController from './controllers/recap/recap.controller';
 import DropImageService from './services/widget/dropImage/dropImage.service';
 import ExportVideoService from './services/widget/exportVideo/exportVideo.service';
 import { UploadedFileService } from './services/uploadedFile/uploadedFile.service';
@@ -273,6 +276,8 @@ const reactiveRewardController = new ReactiveRewardController(
 const randomDBDKillerController = new RandomDBDKillerController(randomDBDKillerService);
 const randomDBDKillerEventController = new RandomDBDKillerEventController(widgetService);
 const dbdKillerMasterController = new DBDKillerMasterController(dbdKillerMasterRepository);
+const recapController = new RecapController(new RecapService(new RecapRepository()));
+
 const widgetTypeController = new WidgetTypeController(
   widgetTypeRepository,
   widgetTypeService,
@@ -554,6 +559,8 @@ server.delete(
   exportVideoController.deleteHistory.bind(exportVideoController)
 );
 server.post('/api/v1/export-video/test', exportVideoController.test.bind(exportVideoController));
+
+server.get('/api/v1/recap/:year', recapController.get.bind(recapController));
 
 server.get('/api/v1/widgets', widgetController.list.bind(widgetController));
 server.get(

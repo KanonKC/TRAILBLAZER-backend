@@ -108,6 +108,7 @@ export default class OverlayQueueService {
             userId: input.userId,
             widgetSlug: input.widgetSlug,
             widgetId: input.widgetId,
+            actor: input.actor,
             enqueuedAt: now,
             expiresAt: Math.max(now, input.notBefore ?? 0) + JOB_TTL_MS,
             transactionId: input.transactionId,
@@ -285,7 +286,7 @@ export default class OverlayQueueService {
 
         if (job.widgetId) {
             logger.info({ message: "Overlay event dispatched, increasing widget triggered count", data: { widgetId: job.widgetId, slug: job.widgetSlug, jobId: job.id } })
-            this.widgetService?.increaseTriggeredCount(job.widgetId, job.transactionId)
+            this.widgetService?.increaseTriggeredCount(job.widgetId, job.transactionId, job.actor)
         }
 
         logger.info({
