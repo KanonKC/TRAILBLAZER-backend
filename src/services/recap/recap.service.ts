@@ -2,6 +2,7 @@ import TLogger, { Layer } from "@/logging/logger";
 import RecapRepository from "@/repositories/recap/recap.repository";
 import { RecapPeriod } from "@/repositories/recap/response";
 import { WidgetTypeSlug } from "../constant";
+import { NotFoundError } from "@/errors";
 
 const TOP_VIEWERS_LIMIT = 5;
 const TOP_RAIDERS_LIMIT = 3;
@@ -25,6 +26,21 @@ export interface RecapResponse {
     dropImage: { count: number } | null;
     exportVideo: { count: number } | null;
     deadByDaylight: { killerCount: number | null; perkCount: number | null } | null;
+    /** About the channel itself rather than a widget; null on the empty recap. */
+    profile: RecapProfile | null;
+}
+
+export interface RecapProfile {
+    /** ISO timestamp the account was created. */
+    memberSince: string;
+    /** Widgets the channel has set up by the end of the year. */
+    widgetCount: number;
+    /** Files uploaded during the year. */
+    uploadedFileCount: number;
+    /** Storage those files take, in MB with one decimal. */
+    uploadedSizeMb: number;
+    /** Total length of the audio files uploaded during the year. */
+    audioDurationMs: number;
 }
 
 export function periodOfYear(year: number): RecapPeriod {
@@ -51,7 +67,7 @@ export default class RecapService {
 
         if (totalActivations === 0) {
             logger.info({ message: "No activations for recap year", data: { userId, year } });
-            return { year, totalActivations: 0, topWidget: null, widgetColors: {}, greeting: null, clipShoutout: null, dropImage: null, exportVideo: null, deadByDaylight: null };
+            return { year, totalActivations: 0, topWidget: null, widgetColors: {}, greeting: null, clipShoutout: null, dropImage: null, exportVideo: null, deadByDaylight: null, profile: null };
         }
 
         const greetingCount = countOf(WidgetTypeSlug.FIRST_WORD);
@@ -65,11 +81,13 @@ export default class RecapService {
             .filter((entry): entry is { slug: string; count: number } => entry.slug !== null)
             .sort((first, second) => second.count - first.count)[0];
         const slugsWithActivations = countsBySlug.flatMap((entry) => (entry.slug ? [entry.slug] : []));
-        const [appearances, topViewers, topRaiders] = await Promise.all([
+        const [appearances, topViewers, topRaiders, profileStats] = await Promise.all([
             this.recapRepository.widgetTypeAppearances(slugsWithActivations, transactionId),
             greetingCount > 0 ? this.recapRepository.topActors(userId, WidgetTypeSlug.FIRST_WORD, period, TOP_VIEWERS_LIMIT, transactionId) : [],
             clipCount > 0 ? this.recapRepository.topActors(userId, WidgetTypeSlug.CLIP_SHOUTOUT, period, TOP_RAIDERS_LIMIT, transactionId) : [],
+            this.recapRepository.profileStats(userId, period, transactionId),
         ]);
+        if (!profileStats) throw new NotFoundError("User not found");
 
         logger.info({ message: "Built recap", data: { userId, year, totalActivations } });
         return {
@@ -86,6 +104,13 @@ export default class RecapService {
             deadByDaylight: killerCount > 0 || perkCount > 0
                 ? { killerCount: killerCount > 0 ? killerCount : null, perkCount: perkCount > 0 ? perkCount : null }
                 : null,
+            profile: {
+                memberSince: profileStats.memberSince.toISOString(),
+                widgetCount: profileStats.widgetCount,
+                uploadedFileCount: profileStats.uploadedFileCount,
+                uploadedSizeMb: Math.round((profileStats.uploadedSizeKb / 1024) * 10) / 10,
+                audioDurationMs: profileStats.audioDurationMs,
+            },
         };
     }
 }

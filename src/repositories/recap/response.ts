@@ -17,3 +17,11 @@ export interface WidgetTypeAppearance {
     displayName: string;
     themeColor: string | null;
 }
+
+export interface ProfileStats {
+    memberSince: Date;
+    widgetCount: number;
+    uploadedFileCount: number;
+    uploadedSizeKb: number;
+    audioDurationMs: number;
+}
