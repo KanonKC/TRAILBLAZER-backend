@@ -6,6 +6,7 @@ function buildService(overrides: Partial<Record<keyof RecapRepository, jest.Mock
         countActivationsBySlug: jest.fn().mockResolvedValue([]),
         topActors: jest.fn().mockResolvedValue([]),
         widgetTypeAppearances: jest.fn().mockResolvedValue(new Map()),
+        profileStats: jest.fn().mockResolvedValue({ memberSince: new Date('2025-03-01T00:00:00Z'), widgetCount: 0, uploadedFileCount: 0, uploadedSizeKb: 0, audioDurationMs: 0 }),
         ...overrides,
     } as unknown as RecapRepository;
     return { service: new RecapService(repository), repository };
@@ -25,6 +26,7 @@ describe("RecapService", () => {
         expect(recap.topWidget).toBeNull();
         expect(recap.greeting).toBeNull();
         expect(recap.deadByDaylight).toBeNull();
+        expect(recap.profile).toBeNull();
     });
 
     it("builds sections only for widgets that ran", async () => {
@@ -46,5 +48,22 @@ describe("RecapService", () => {
         expect(recap.dropImage).toBeNull();
         expect(recap.deadByDaylight).toEqual({ killerCount: null, perkCount: 5 });
         expect(repository.topActors).toHaveBeenCalledTimes(1);
+    });
+
+    it("summarises the channel itself", async () => {
+        const { service } = buildService({
+            countActivationsBySlug: jest.fn().mockResolvedValue([{ slug: "first-word", count: 3 }]),
+            profileStats: jest.fn().mockResolvedValue({ memberSince: new Date("2025-03-01T00:00:00Z"), widgetCount: 6, uploadedFileCount: 12, uploadedSizeKb: 5300, audioDurationMs: 93000 }),
+        });
+        const recap = await service.getRecap("user-1", 2026, "tx");
+        expect(recap.profile).toEqual({ memberSince: "2025-03-01T00:00:00.000Z", widgetCount: 6, uploadedFileCount: 12, uploadedSizeMb: 5.2, audioDurationMs: 93000 });
+    });
+
+    it("fails when the user no longer exists", async () => {
+        const { service } = buildService({
+            countActivationsBySlug: jest.fn().mockResolvedValue([{ slug: "first-word", count: 3 }]),
+            profileStats: jest.fn().mockResolvedValue(null),
+        });
+        await expect(service.getRecap("user-1", 2026, "tx")).rejects.toThrow("User not found");
     });
 });

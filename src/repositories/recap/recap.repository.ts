@@ -1,6 +1,6 @@
 import { prisma } from "@/libs/prisma";
 import TLogger, { Layer } from "@/logging/logger";
-import { ActivationCountBySlug, RecapPeriod, RankedActor, WidgetTypeAppearance } from "./response";
+import { ActivationCountBySlug, ProfileStats, RecapPeriod, RankedActor, WidgetTypeAppearance } from "./response";
 
 const logger = new TLogger(Layer.REPOSITORY);
 
@@ -47,6 +47,30 @@ export default class RecapRepository {
             return new Map(widgetTypes.map((widgetType) => [widgetType.slug, { displayName: widgetType.display_name, themeColor: widgetType.theme_color }]));
         } catch (error) {
             logger.setContext("repository.recap.widgetTypeAppearances", transactionId).error({ message: "widgetTypeAppearances failed", error: error as Error });
+            throw error;
+        }
+    }
+
+    /** Null when the user does not exist. Files are those uploaded inside the period; widgets are everything set up by its end. */
+    async profileStats(ownerId: string, period: RecapPeriod, transactionId?: string): Promise<ProfileStats | null> {
+        try {
+            const uploadedInPeriod = { owner_id: ownerId, created_at: { gte: period.start, lt: period.end } };
+            const [user, widgetCount, files, audio] = await Promise.all([
+                prisma.user.findUnique({ where: { id: ownerId }, select: { created_at: true } }),
+                prisma.widget.count({ where: { owner_id: ownerId, created_at: { lt: period.end } } }),
+                prisma.uploadedFile.aggregate({ where: uploadedInPeriod, _count: { _all: true }, _sum: { size_kb: true } }),
+                prisma.uploadedFile.aggregate({ where: { ...uploadedInPeriod, type: { startsWith: "audio/" } }, _sum: { duration_ms: true } }),
+            ]);
+            if (!user) return null;
+            return {
+                memberSince: user.created_at,
+                widgetCount,
+                uploadedFileCount: files._count._all,
+                uploadedSizeKb: files._sum.size_kb ?? 0,
+                audioDurationMs: audio._sum.duration_ms ?? 0,
+            };
+        } catch (error) {
+            logger.setContext("repository.recap.profileStats", transactionId).error({ message: "profileStats failed", error: error as Error });
             throw error;
         }
     }
