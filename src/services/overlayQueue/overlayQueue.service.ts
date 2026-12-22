@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto"
+import config from "@/config"
 import redis, { publisher } from "@/libs/redis"
 import { twitchAppAPI } from "@/libs/twurple"
 import TLogger, { Layer } from "@/logging/logger"
@@ -7,11 +8,9 @@ import WidgetService from "@/services/widget/widget.service"
 import { WidgetTypeSlug } from "@/services/constant"
 import {
     BOOTSTRAP_LOCK_MS,
-    GAP_MS,
     JOB_TTL_MS,
     LOCK_SLACK_MS,
     MAX_EXPIRED_SKIP,
-    MAX_QUEUE_ITEMS,
     RESOLVE_TIMEOUT_MS,
     SWEEP_INTERVAL_MS,
 } from "./constants"
@@ -133,7 +132,7 @@ export default class OverlayQueueService {
                     job.id,
                     JSON.stringify(job),
                     String(JOB_TTL_MS + Math.max(0, (input.notBefore ?? 0) - now)),
-                    String(MAX_QUEUE_ITEMS),
+                    String(config.overlayQueue.maxItems),
                     String(input.dedupeKey ? input.dedupeTtlMs ?? 10_000 : 0),
                     String(now),
                     member,
@@ -256,7 +255,7 @@ export default class OverlayQueueService {
         }
 
         const durationMs = job.durationMs ?? (handler as WidgetHandler<unknown>).estimateDurationMs(job)
-        const holdMs = durationMs + GAP_MS + LOCK_SLACK_MS
+        const holdMs = durationMs + config.overlayQueue.gapMs + LOCK_SLACK_MS
         // Only extend while we still own the lock. If it was lost the sweeper
         // may already be playing another item, so this one must not publish.
         const stillOwned = await runScript(EXTEND_LOCK_SCRIPT, [this.busyKey(member)], [token, String(holdMs)])
@@ -298,7 +297,7 @@ export default class OverlayQueueService {
         // whichever lands first releases the queue, the other becomes a no-op.
         const timer = setTimeout(() => {
             this.timers.delete(member)
-            this.finish(member, token, GAP_MS).catch((error) =>
+            this.finish(member, token, config.overlayQueue.gapMs).catch((error) =>
                 logger.error({ message: "Failed to finish overlay job", error: error as Error })
             )
         }, durationMs)
@@ -404,7 +403,7 @@ export default class OverlayQueueService {
         }
 
         logger.info({ message: "Overlay job acked", data: { member, jobId } })
-        await this.finish(member, token, GAP_MS)
+        await this.finish(member, token, config.overlayQueue.gapMs)
     }
 
     private async finish(member: string, token: string, gapMs: number) {

@@ -124,6 +124,13 @@ Relic (`newrelic.js`, `NEW_RELIC_*` env vars, `-r newrelic` require flags)
 remains in place for APM/monitoring — only log *forwarding* moved to Better
 Stack.
 
+### Configuration
+
+- `src/config.ts` reads the environment, with code defaults behind it. Settings listed in `src/config/definitions.ts` can also be changed on the admin config page; the order is admin value, then env, then code default.
+- Admin values are written into the same `config` object while the app runs, so read `config.x.y` where it is used. Do not copy a setting into a module constant or a constructor field.
+- To make a setting editable, add it to `src/config.ts` and `src/config/definitions.ts`, and list its env var in `docker-compose.yml` and `example.env`.
+- Never list a setting the app needs to boot, or one that could lock admins out (see `definitions.test.ts`).
+
 ### Error Handling
 
 Services throw typed errors — never return `null` or `false` to signal failure:

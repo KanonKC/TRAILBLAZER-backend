@@ -1,8 +1,8 @@
+import config from "@/config";
 import redis from "@/libs/redis";
 import TLogger, { Layer } from "@/logging/logger";
 
 const CLAIM_KEY_PREFIX = "eventsub:redemption:";
-const CLAIM_TTL_SECONDS = 24 * 60 * 60;
 
 type RedisSetClient = Pick<typeof redis, "set">;
 
@@ -27,7 +27,7 @@ export default class RedemptionClaimService {
         try {
             const reply = await this.redisClient.set(`${CLAIM_KEY_PREFIX}${redemptionId}`, "1", {
                 condition: "NX",
-                expiration: { type: "EX", value: CLAIM_TTL_SECONDS },
+                expiration: { type: "EX", value: config.twitch.redemptionClaimTtlHours * 60 * 60 },
             });
             const claimed = reply === "OK";
             logger.info({ message: claimed ? "Claimed redemption" : "Redemption already claimed by another delivery", data: { redemptionId } });

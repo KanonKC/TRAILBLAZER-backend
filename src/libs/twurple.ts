@@ -1,15 +1,48 @@
 import config from "@/config";
 import { ApiClient, HelixEventSubTransportOptions } from "@twurple/api";
-import { AppTokenAuthProvider, StaticAuthProvider } from "@twurple/auth";
+import { AppTokenAuthProvider, AuthProvider, StaticAuthProvider } from "@twurple/auth";
+import { UserIdResolvable } from "@twurple/common";
 
-const clientId = process.env.TWITCH_CLIENT_ID!;
-const clientSecret = process.env.TWITCH_CLIENT_SECRET!;
+/** Follows the Twitch client ID and secret in `config`, which an admin can change while the app runs. */
+class ConfigAppTokenAuthProvider implements AuthProvider {
+    private provider?: AppTokenAuthProvider;
+    private credentials = "";
 
-const authProvider = new AppTokenAuthProvider(clientId, clientSecret, ["channel:read:subscriptions"])
-export const twitchAppAPI = new ApiClient({ authProvider });
+    private current(): AppTokenAuthProvider {
+        const { clientId, clientSecret } = config.twitch;
+        const credentials = `${clientId}:${clientSecret}`;
+        if (!this.provider || this.credentials !== credentials) {
+            this.provider = new AppTokenAuthProvider(clientId, clientSecret, ["channel:read:subscriptions"]);
+            this.credentials = credentials;
+        }
+        return this.provider;
+    }
+
+    get clientId() {
+        return config.twitch.clientId;
+    }
+
+    getCurrentScopesForUser() {
+        return this.current().getCurrentScopesForUser();
+    }
+
+    getAccessTokenForUser(user: UserIdResolvable, ...scopeSets: Array<string[] | undefined>) {
+        return this.current().getAccessTokenForUser(user, ...scopeSets);
+    }
+
+    getAnyAccessToken() {
+        return this.current().getAnyAccessToken();
+    }
+
+    getAppAccessToken(forceNew?: boolean) {
+        return this.current().getAppAccessToken(forceNew);
+    }
+}
+
+export const twitchAppAPI = new ApiClient({ authProvider: new ConfigAppTokenAuthProvider() });
 
 export function createTwitchUserAPI(token: string): ApiClient {
-    const provider = new StaticAuthProvider(clientId, token)
+    const provider = new StaticAuthProvider(config.twitch.clientId, token)
     return new ApiClient({ authProvider: provider })
 }
 

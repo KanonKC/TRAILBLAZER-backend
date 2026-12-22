@@ -67,24 +67,23 @@ type PendingUpload = UploadRequest & { key: string };
  */
 export default class PresignedUploadService {
   private readonly logger = new TLogger(Layer.SERVICE);
-  private readonly uploadSchema: ReturnType<typeof buildUploadSchema>;
 
   constructor(
     private readonly uploads: UploadedFileService,
-    private readonly policy: PresignedUploadPolicy
-  ) {
-    this.uploadSchema = buildUploadSchema(policy);
-  }
+    /** Built on every use, because an admin can change the limits in it while the app runs. */
+    private readonly currentPolicy: () => PresignedUploadPolicy
+  ) {}
 
   async begin(ownerId: string, input: unknown, transactionId?: string) {
-    const logger = this.logger.setContext(`service.${this.policy.logName}.begin`, transactionId);
-    const file = this.uploadSchema.parse(input);
-    await this.policy.assertCanStore(ownerId, file.size, transactionId);
+    const policy = this.currentPolicy();
+    const logger = this.logger.setContext(`service.${policy.logName}.begin`, transactionId);
+    const file = buildUploadSchema(policy).parse(input);
+    await policy.assertCanStore(ownerId, file.size, transactionId);
     const token = randomUUID();
-    const key = this.policy.pendingKey(ownerId, token);
+    const key = policy.pendingKey(ownerId, token);
     const pending: PendingUpload = { ...file, key };
-    await redis.set(this.redisKey(ownerId, token), JSON.stringify(pending), {
-      expiration: { type: 'EX', value: this.policy.tokenTtlSeconds(file.kind) },
+    await redis.set(this.redisKey(policy, ownerId, token), JSON.stringify(pending), {
+      expiration: { type: 'EX', value: policy.tokenTtlSeconds(file.kind) },
     });
     const url = await s3.getUploadURL(key, file.type, file.size);
     logger.info({ message: 'Created upload URL', data: { kind: file.kind, size: file.size } });
@@ -92,11 +91,12 @@ export default class PresignedUploadService {
   }
 
   async complete(ownerId: string, token: string, transactionId?: string) {
-    const logger = this.logger.setContext(`service.${this.policy.logName}.complete`, transactionId);
-    const raw = await redis.getDel(this.redisKey(ownerId, token));
+    const policy = this.currentPolicy();
+    const logger = this.logger.setContext(`service.${policy.logName}.complete`, transactionId);
+    const raw = await redis.getDel(this.redisKey(policy, ownerId, token));
     if (!raw) throw new NotFoundError('Upload expired or already completed');
     const file = JSON.parse(raw) as PendingUpload;
-    const kindPolicy = this.policy.kinds[file.kind];
+    const kindPolicy = policy.kinds[file.kind];
     logger.info({ message: 'Verifying uploaded file', data: { kind: file.kind } });
     try {
       const uploaded = await s3.getFile(file.key);
@@ -112,8 +112,8 @@ export default class PresignedUploadService {
         if (durationMs > kindPolicy.maxDurationMs)
           throw new BadRequestError(kindPolicy.tooLongMessage ?? 'Media is too long');
       }
-      if (this.policy.recheckStorageOnComplete) {
-        await this.policy.assertCanStore(ownerId, uploaded.buffer.length, transactionId);
+      if (policy.recheckStorageOnComplete) {
+        await policy.assertCanStore(ownerId, uploaded.buffer.length, transactionId);
       }
       // Store under a fresh immutable key: the temporary PUT URL must not be
       // able to overwrite an asset after its metadata has been verified.
@@ -131,7 +131,7 @@ export default class PresignedUploadService {
     }
   }
 
-  private redisKey(ownerId: string, token: string) {
-    return `${this.policy.redisKeyPrefix}${ownerId}:${token}`;
+  private redisKey(policy: PresignedUploadPolicy, ownerId: string, token: string) {
+    return `${policy.redisKeyPrefix}${ownerId}:${token}`;
   }
 }

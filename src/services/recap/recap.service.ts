@@ -1,11 +1,10 @@
+import config from "@/config";
 import TLogger, { Layer } from "@/logging/logger";
 import RecapRepository from "@/repositories/recap/recap.repository";
 import { RecapPeriod } from "@/repositories/recap/response";
 import { WidgetTypeSlug } from "../constant";
 import { NotFoundError } from "@/errors";
 
-const TOP_VIEWERS_LIMIT = 5;
-const TOP_RAIDERS_LIMIT = 3;
 /** Streamers are in Thailand, so a "year" starts and ends at Bangkok midnight. */
 const RECAP_TIMEZONE_OFFSET = "+07:00";
 
@@ -83,8 +82,8 @@ export default class RecapService {
         const slugsWithActivations = countsBySlug.flatMap((entry) => (entry.slug ? [entry.slug] : []));
         const [appearances, topViewers, topRaiders, profileStats] = await Promise.all([
             this.recapRepository.widgetTypeAppearances(slugsWithActivations, transactionId),
-            greetingCount > 0 ? this.recapRepository.topActors(userId, WidgetTypeSlug.FIRST_WORD, period, TOP_VIEWERS_LIMIT, transactionId) : [],
-            clipCount > 0 ? this.recapRepository.topActors(userId, WidgetTypeSlug.CLIP_SHOUTOUT, period, TOP_RAIDERS_LIMIT, transactionId) : [],
+            greetingCount > 0 ? this.recapRepository.topActors(userId, WidgetTypeSlug.FIRST_WORD, period, config.recap.topViewers, transactionId) : [],
+            clipCount > 0 ? this.recapRepository.topActors(userId, WidgetTypeSlug.CLIP_SHOUTOUT, period, config.recap.topRaiders, transactionId) : [],
             this.recapRepository.profileStats(userId, period, transactionId),
         ]);
         if (!profileStats) throw new NotFoundError("User not found");

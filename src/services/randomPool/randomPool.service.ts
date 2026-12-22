@@ -1,3 +1,4 @@
+import appConfig from '@/config';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '@/errors';
 import RandomPoolRepository, {
   ConfigRecord,
@@ -37,7 +38,8 @@ export default class RandomPoolService {
     private readonly widgets: WidgetService,
     private readonly queue: OverlayQueueService,
     private readonly twitch: TwitchService,
-    private readonly defaultBotId: string,
+    /** A function because an admin can change the default bot while the app runs. */
+    private readonly defaultBotId: () => string,
     private readonly rewardBindings: RewardBindingRepository
   ) {
     widgets.registerEnableHandler(WidgetTypeSlug.RANDOM_POOL, {
@@ -93,7 +95,7 @@ export default class RandomPoolService {
           logger.info({ message: 'Sending random pool result to Twitch' });
           const { twitchAppAPI } = await import('@/libs/twurple');
           await twitchAppAPI.chat.sendChatMessageAsApp(
-            config.twitch_bot_id || this.defaultBotId,
+            config.twitch_bot_id || this.defaultBotId(),
             payload.broadcaster_id,
             payload.message
           );
@@ -103,7 +105,7 @@ export default class RandomPoolService {
     });
   }
   private async url(key: string | null | undefined) {
-    return key ? s3.getSignedURL(key, { expiresIn: 3600 }) : null;
+    return key ? s3.getSignedURL(key, { expiresIn: appConfig.uploads.signedUrlTtlMinutes * 60 }) : null;
   }
   private async snapshot<Item extends { image_key: string | null }>(item: Item) {
     return { ...item, image_url: await this.url(item.image_key) };
@@ -245,7 +247,7 @@ export default class RandomPoolService {
       ...parsed,
       twitch_bot_id: id ? parsed.twitch_bot_id : (parsed.twitch_bot_id === undefined ? twitchId : parsed.twitch_bot_id),
     };
-    if (data.twitch_bot_id && data.twitch_bot_id !== twitchId && data.twitch_bot_id !== this.defaultBotId)
+    if (data.twitch_bot_id && data.twitch_bot_id !== twitchId && data.twitch_bot_id !== this.defaultBotId())
       throw new BadRequestError('Chat sender must be your own account or the default bot');
     if (id) await this.ownedConfig(ownerId, id, transactionId);
     const pool = await this.ownedPool(ownerId, data.pool_id, transactionId);

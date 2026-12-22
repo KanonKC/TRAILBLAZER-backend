@@ -5,7 +5,7 @@ import { twitchAppAPI } from "@/libs/twurple";
 
 jest.mock("@/config", () => ({
     __esModule: true,
-    default: { origin: "https://api.test", twitch: { eventSubHealthCheck: { deleteEnabled: true, liveLookbackMs: 65 * 60 * 1000 } } },
+    default: { origin: "https://api.test", twitch: { eventSubHealthCheck: { deleteEnabled: true, liveLookbackMs: 65 * 60 * 1000, maxDeleteRatio: 0.3 } } },
 }));
 jest.mock("@/libs/prisma", () => ({ pool: { connect: jest.fn() } }));
 jest.mock("@/libs/twurple", () => ({

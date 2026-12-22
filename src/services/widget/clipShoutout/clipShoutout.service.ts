@@ -18,7 +18,7 @@ import Configurations from "@/config/index";
 import WidgetService from "../widget.service";
 import OverlayQueueService from "@/services/overlayQueue/overlayQueue.service";
 import { OverlayEffect, OverlayJob } from "@/services/overlayQueue/overlayQueue.types";
-import { CLIP_TAIL_MS } from "@/services/overlayQueue/constants";
+import appConfig from "@/config";
 import { WidgetTypeSlug } from "@/services/constant";
 
 /** What a queued clip shoutout carries until it is dispatched. */
@@ -62,7 +62,7 @@ export default class ClipShoutoutService {
                 if (!url) return null
                 return { url, duration: job.payload.durationSeconds }
             },
-            estimateDurationMs: (job) => job.payload.durationSeconds * 1000 + CLIP_TAIL_MS,
+            estimateDurationMs: (job) => job.payload.durationSeconds * 1000 + appConfig.overlayQueue.clipTailMs,
         })
     }
 
@@ -214,7 +214,7 @@ export default class ClipShoutoutService {
             // The shoutout, the chat reply and the clip all belong to this raid,
             // so they fire together when the clip actually rolls.
             effects,
-            durationMs: clip.durationSeconds * 1000 + CLIP_TAIL_MS,
+            durationMs: clip.durationSeconds * 1000 + appConfig.overlayQueue.clipTailMs,
             awaitsAck: true,
             transactionId,
             notBefore: csConfig.delay_ms > 0 ? Date.now() + csConfig.delay_ms : undefined,
