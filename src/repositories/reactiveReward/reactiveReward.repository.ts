@@ -1,3 +1,4 @@
+import config from '@/config';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/libs/prisma';
 import { Prisma } from '../../../generated/prisma/client';
@@ -5,7 +6,6 @@ import TLogger, { Layer } from '@/logging/logger';
 import { BadRequestError, NotFoundError } from '@/errors';
 import { ReactionInput } from '@/services/reactiveReward/request';
 import {
-  MAX_REACTIONS_PER_WIDGET,
   activeReactionsAllowedByPoints,
 } from '@/services/reactiveReward/reactiveReward.logic';
 import { WidgetQuotaLimitError } from '@/services/widget/error';
@@ -157,8 +157,8 @@ export default class ReactiveRewardRepository {
             select: { sort_order: true },
           }),
         ]);
-        if (count >= MAX_REACTIONS_PER_WIDGET)
-          throw new BadRequestError(`Reaction limit reached (${MAX_REACTIONS_PER_WIDGET})`);
+        if (count >= config.reactiveReward.maxReactions)
+          throw new BadRequestError(`Reaction limit reached (${config.reactiveReward.maxReactions})`);
         const activeNow = await transaction.reactiveRewardReaction.count({
           where: { reactive_reward_id: reactiveRewardId, enabled: true },
         });

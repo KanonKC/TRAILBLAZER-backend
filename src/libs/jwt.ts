@@ -12,10 +12,10 @@ export interface AccessToken {
     extraWidgetQuota: number;
 }
 
-const ACCESS_TOKEN_EXPIRY = "15m";
+const ADMIN_ACCESS_TOKEN_EXPIRY = "15m";
 
 export function signAccessToken(payload: AccessToken): string {
-    return jwt.sign(payload, config.jwtSecret, { expiresIn: ACCESS_TOKEN_EXPIRY });
+    return jwt.sign(payload, config.jwtSecret, { expiresIn: config.session.accessTokenTtlMinutes * 60 });
 }
 
 export function generateRefreshToken(): string {
@@ -35,7 +35,7 @@ export interface AdminAccessToken {
 }
 
 export function signAdminAccessToken(payload: AdminAccessToken): string {
-    return jwt.sign(payload, config.admin.jwtSecret, { expiresIn: ACCESS_TOKEN_EXPIRY });
+    return jwt.sign(payload, config.admin.jwtSecret, { expiresIn: ADMIN_ACCESS_TOKEN_EXPIRY });
 }
 
 export function verifyAdminToken(token: string): AdminAccessToken {

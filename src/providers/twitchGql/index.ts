@@ -13,12 +13,7 @@ export default class TwitchGql {
 
   constructor(cfg: Configurations) {
     this.cfg = cfg;
-    this.api = axios.create({
-      baseURL: this.endpoint,
-      headers: {
-        'Client-ID': this.cfg.twitchGql.clientId,
-      },
-    });
+    this.api = axios.create({ baseURL: this.endpoint });
   }
 
   async getClip(slug: string, transactionId?: string): Promise<TwitchClipResponse> {
@@ -37,7 +32,7 @@ export default class TwitchGql {
       },
     };
     try {
-      const response = await this.api.post('', body);
+      const response = await this.api.post('', body, { headers: { 'Client-ID': this.cfg.twitchGql.clientId } });
       logger.info({ message: 'Fetched clip from Twitch GQL', data: { slug } });
       return response.data;
     } catch (error) {
@@ -104,6 +99,7 @@ export default class TwitchGql {
     try {
       const response = await this.api.post('', body, {
         headers: {
+          'Client-ID': this.cfg.twitchGql.clientId,
           Authorization: `OAuth ${token}`,
         },
       });

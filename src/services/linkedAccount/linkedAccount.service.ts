@@ -16,24 +16,31 @@ interface PlatformUserProfile {
 export default class LinkedAccountService {
     private readonly cfg: Configurations;
     private readonly linkedAccountRepository: LinkedAccountRepository;
-    private readonly googleOAuth: Google;
-    private readonly discordOAuth: Discord;
-    private readonly spotifyOAuth: Spotify;
     private readonly logger: TLogger;
 
     constructor(
         cfg: Configurations,
-        linkedAccountRepository: LinkedAccountRepository,
-        googleOAuth: Google,
-        discordOAuth: Discord,
-        spotifyOAuth: Spotify
+        linkedAccountRepository: LinkedAccountRepository
     ) {
         this.cfg = cfg;
         this.linkedAccountRepository = linkedAccountRepository;
-        this.googleOAuth = googleOAuth;
-        this.discordOAuth = discordOAuth;
-        this.spotifyOAuth = spotifyOAuth;
         this.logger = new TLogger(Layer.SERVICE);
+    }
+
+    // Built on every use, because an admin can change the credentials while the app runs
+    private get googleOAuth(): Google {
+        const { clientId, clientSecret, redirectUrl } = this.cfg.youtube;
+        return new Google(clientId, clientSecret, redirectUrl);
+    }
+
+    private get discordOAuth(): Discord {
+        const { clientId, clientSecret, redirectUrl } = this.cfg.discord;
+        return new Discord(clientId, clientSecret, redirectUrl);
+    }
+
+    private get spotifyOAuth(): Spotify {
+        const { clientId, clientSecret, redirectUrl } = this.cfg.spotify;
+        return new Spotify(clientId, clientSecret, redirectUrl);
     }
 
     async listByUserId(userId: string, transactionId?: string) {

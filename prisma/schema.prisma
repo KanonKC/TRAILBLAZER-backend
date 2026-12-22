@@ -108,6 +108,7 @@ model Widget {
   widget_type        WidgetType?         @relation(fields: [widget_type_slug], references: [slug])
   randomDbdPerk      RandomDbdPerk?
   dropImage          DropImage?
+  christmasTree      ChristmasTree?
   exportVideo        ExportVideo?
   spotifySongRequest SpotifySongRequest?
   endCredit          EndCredit?
@@ -133,11 +134,25 @@ model AdminUser {
   last_login_at DateTime?
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
+
+  config_overrides ConfigOverride[]
 }
 
 enum AdminRole {
   SUPER_ADMIN
   ADMIN
+}
+
+/// A setting changed from the admin console. No row means the environment default applies.
+model ConfigOverride {
+  /// Key from src/config/definitions.ts
+  key           String     @id
+  /// Text form of the value; encrypted when the setting is a secret
+  value         String
+  updated_by_id String?
+  updated_by    AdminUser? @relation(fields: [updated_by_id], references: [id], onDelete: SetNull)
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @updatedAt
 }
 
 model WidgetType {
@@ -282,6 +297,34 @@ model DropImage {
   widget                 Widget   @relation(fields: [widget_id], references: [id], onDelete: Cascade)
   created_at             DateTime @default(now())
   updated_at             DateTime @updatedAt
+}
+
+model ChristmasTree {
+  id          String              @id @default(uuid())
+  public_key  String              @unique
+  accepting   Boolean             @default(true)
+  widget_id   String              @unique
+  widget      Widget              @relation(fields: [widget_id], references: [id], onDelete: Cascade)
+  ornaments   ChristmasOrnament[]
+  created_at  DateTime            @default(now())
+  updated_at  DateTime            @updatedAt
+}
+
+model ChristmasOrnament {
+  id         String        @id @default(uuid())
+  tree_id    String
+  tree       ChristmasTree @relation(fields: [tree_id], references: [id], onDelete: Cascade)
+  device_id  String
+  preset_key String?
+  image_key  String?
+  x          Float
+  y          Float
+  scale      Float         @default(1)
+  created_at DateTime      @default(now())
+  updated_at DateTime      @updatedAt
+
+  @@unique([tree_id, device_id])
+  @@index([tree_id])
 }
 
 model ExportVideo {

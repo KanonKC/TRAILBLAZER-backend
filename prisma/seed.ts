@@ -111,6 +111,16 @@ const widgetTypes = [
     is_active: true,
   },
   {
+    slug: "christmas-tree",
+    display_name: "Christmas Tree",
+    description: "ต้นคริสต์มาสบนสตรีม ให้ผู้ชมเข้าลิงก์สาธารณะมาตกแต่งต้นไม้ด้วยของตกแต่งหรือรูปของตัวเอง",
+    cost: 1,
+    icon_url: "https://cdn.trailblazer.bz/widgets/christmas-tree.png",
+    theme_color: "#16a34a",
+    href: "/dashboard/widgets/christmas-tree",
+    is_active: true,
+  },
+  {
     slug: "export-video",
     display_name: "Auto Export to YouTube",
     description: "ส่งออกวิดีโอ (VOD) จาก Twitch ไปยัง YouTube โดยอัตโนมัติเมื่อคุณสตรีมจบ",

@@ -4,6 +4,7 @@ import UserService from "./services/user/user.service";
 import LinkedAccountService from "./services/linkedAccount/linkedAccount.service";
 import EventSubReconcilerService from "./services/twitch/eventSubReconciler/eventSubReconciler.service";
 import config from "./config";
+import { CRON_TIME_ZONE } from "./config/definitions";
 import TLogger, { Layer } from "./logging/logger";
 
 export default class TbCron {
@@ -11,6 +12,8 @@ export default class TbCron {
     private readonly userService: UserService
     private readonly linkedAccountService: LinkedAccountService
     private readonly eventSubReconciler: EventSubReconcilerService
+    private readonly logger = new TLogger(Layer.OTHER)
+    private jobs: CronJob[] = []
 
     constructor(userService: UserService, linkedAccountService: LinkedAccountService, eventSubReconciler: EventSubReconcilerService) {
         this.userService = userService
@@ -18,37 +21,41 @@ export default class TbCron {
         this.eventSubReconciler = eventSubReconciler
     }
 
-    async run() {
-        // User tier adjustment job
-        CronJob.from({
-            cronTime: "0 6 * * *",
-            onTick: () => this.userService.bulkAdjustTierAndWidgets(randomUUID()),
-            start: true,
-            timeZone: "Asia/Bangkok"
-        })
-
-        // Token refresh job - Every hour
-        CronJob.from({
-            cronTime: "0 6 * * *",
-            onTick: () => this.linkedAccountService.refreshExpiringTokens(randomUUID()),
-            start: true,
-            timeZone: "Asia/Bangkok"
-        })
-
-        // Twitch EventSub health check — re-subscribes dropped subscriptions (interval configurable via env)
+    /** Schedules every job with the times now in `config`, replacing the previous schedule. A run in progress is not interrupted. */
+    restart() {
+        this.stop()
+        this.schedule("tierAdjustment", config.jobs.tierAdjustmentCron, (transactionId) => this.userService.bulkAdjustTierAndWidgets(transactionId))
+        this.schedule("tokenRefresh", config.jobs.tokenRefreshCron, (transactionId) => this.linkedAccountService.refreshExpiringTokens(transactionId))
+        // Re-subscribes dropped Twitch EventSub subscriptions
         if (config.twitch.eventSubHealthCheck.enabled) {
-            CronJob.from({
-                cronTime: config.twitch.eventSubHealthCheck.cron,
+            this.schedule("eventSubHealthCheck", config.twitch.eventSubHealthCheck.cron, (transactionId) => this.eventSubReconciler.run(transactionId))
+        }
+    }
+
+    stop() {
+        for (const job of this.jobs) void job.stop()
+        this.jobs = []
+    }
+
+    private schedule(name: string, cronTime: string, run: (transactionId: string) => Promise<unknown>) {
+        const logger = this.logger.setContext(`cron.${name}`)
+        try {
+            this.jobs.push(CronJob.from({
+                cronTime,
                 onTick: async () => {
                     try {
-                        await this.eventSubReconciler.run(randomUUID())
+                        await run(randomUUID())
                     } catch (error) {
-                        new TLogger(Layer.OTHER, "cron.eventSubHealthCheck").error({ message: "EventSub health check tick failed", error: error as Error })
+                        logger.error({ message: "Cron job failed", error: error as Error })
                     }
                 },
                 start: true,
-                timeZone: "Asia/Bangkok"
-            })
+                timeZone: CRON_TIME_ZONE
+            }))
+            logger.info({ message: "Cron job scheduled", data: { cronTime } })
+        } catch (error) {
+            // One bad expression in the environment must not stop the other jobs
+            logger.error({ message: "Cron job not scheduled, its expression is invalid", data: { cronTime }, error: error as Error })
         }
     }
 }

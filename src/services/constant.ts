@@ -10,4 +10,5 @@ export enum WidgetTypeSlug {
     END_CREDIT = "end-credit",
     REACTIVE_REWARD = "reactive-reward",
     NEW_YEAR_COUNTDOWN = "new-year-countdown",
+    CHRISTMAS_TREE = "christmas-tree",
 }

@@ -7,11 +7,8 @@
  * burst, not about UX polish.
  */
 
-/** Breathing room between two queue items, so exit animations finish cleanly. */
-export const GAP_MS = 2_000
-
-/** Hard cap per (user, widget). A spam wave past this is dropped, not queued. */
-export const MAX_QUEUE_ITEMS = 100
+// The pause between two items, the cap per (user, widget), the First Word fallback length and the clip tail are
+// admin settings: see `config.overlayQueue`.
 
 /**
  * How long a job may sit in the queue before it is considered stale. This is a
@@ -50,9 +47,6 @@ export const MAX_EXPIRED_SKIP = 100
 // spinner finished), that ack wins and these are only the safety ceiling.
 // ---------------------------------------------------------------------------
 
-/** Used when an audio file has no duration_ms recorded yet (pre-backfill). */
-export const FIRST_WORD_FALLBACK_DURATION_MS = 8_000
-
 /**
  * Killer spin animations, measured from the overlay components. "frame" also
  * preloads images (up to 3s) before it starts, hence the larger budget.
@@ -81,6 +75,3 @@ export const END_CREDIT_HEADER_PX = 140
 export const END_CREDIT_VIEWPORT_PX = 1_080
 export const END_CREDIT_ESTIMATE_SLACK = 1.25
 export const END_CREDIT_DEFAULT_SCROLL_SPEED = 60
-
-/** Clip playback gets a small tail so the video is never cut at the very end. */
-export const CLIP_TAIL_MS = 3_000

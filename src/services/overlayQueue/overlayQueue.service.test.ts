@@ -1,6 +1,6 @@
 import OverlayQueueService from "./overlayQueue.service";
 import { WidgetTypeSlug } from "@/services/constant";
-import { GAP_MS } from "./constants";
+import config from "@/config";
 import redis, { publisher } from "@/libs/redis";
 import { twitchAppAPI } from "@/libs/twurple";
 import { ENQUEUE_SCRIPT, EXTEND_LOCK_SCRIPT, FINISH_SCRIPT, PROMOTE_SCRIPT, TRY_DISPATCH_SCRIPT, runScript } from "./overlayQueue.scripts";
@@ -166,7 +166,7 @@ describe("OverlayQueueService", () => {
      */
     const playOutItem = async () => {
         await advance(DURATION)
-        await advance(GAP_MS)
+        await advance(config.overlayQueue.gapMs)
     }
 
     const publishedNames = () =>
@@ -203,7 +203,7 @@ describe("OverlayQueueService", () => {
         await flush()
         expect(publishedNames()).toEqual(["first"])
 
-        jest.advanceTimersByTime(GAP_MS)
+        jest.advanceTimersByTime(config.overlayQueue.gapMs)
         await flush()
         expect(publishedNames()).toEqual(["first", "second"])
     })
@@ -331,7 +331,7 @@ describe("OverlayQueueService", () => {
 
         expect(publishedNames()).toEqual(["first"])
 
-        await advance(GAP_MS)
+        await advance(config.overlayQueue.gapMs)
         expect(publishedNames()).toEqual(["first", "second"])
     })
 

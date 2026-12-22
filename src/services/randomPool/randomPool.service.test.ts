@@ -102,7 +102,7 @@ describe('RandomPoolService authorization and lifecycle', () => {
     rewardBindings = {
       rewardUsed: jest.fn().mockResolvedValue(false),
     } as unknown as jest.Mocked<RewardBindingRepository>;
-    service = new RandomPoolService(repository, widgets, queue, twitch, 'default-bot', rewardBindings);
+    service = new RandomPoolService(repository, widgets, queue, twitch, () => 'default-bot', rewardBindings);
   });
   it('protects configs and pools against other owners', async () => {
     await expect(service.getConfig('other', 'config')).rejects.toThrow('own');
