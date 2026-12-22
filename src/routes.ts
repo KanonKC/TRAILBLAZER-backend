@@ -23,6 +23,10 @@ import ExportVideoController from './controllers/exportVideo/exportVideo.control
 import AdminController from './controllers/admin/admin.controller';
 import WidgetController from './controllers/widget/widget.controller';
 import DropImageController from './controllers/dropImage/dropImage.controller';
+import NewYearCountdownController from './controllers/newYearCountdown/newYearCountdown.controller';
+import NewYearCountdownEventController from './controllers/newYearCountdown/newYearCountdown.event.controller';
+import NewYearCountdownRepository from './repositories/newYearCountdown/newYearCountdown.repository';
+import NewYearCountdownService from './services/widget/newYearCountdown/newYearCountdown.service';
 import TwitchChannelChatMessageEvent from './events/twitch/channelChatMessage/channelChatMessage.event';
 import UploadedFileController from './controllers/uploadedFile/uploadedFile.controller';
 import ExportVideoRepository from './repositories/exportVideo/exportVideo.repository';
@@ -274,6 +278,12 @@ const reactiveRewardController = new ReactiveRewardController(
 const randomDBDKillerController = new RandomDBDKillerController(randomDBDKillerService);
 const randomDBDKillerEventController = new RandomDBDKillerEventController(widgetService);
 const dbdKillerMasterController = new DBDKillerMasterController(dbdKillerMasterRepository);
+const newYearCountdownService = new NewYearCountdownService(new NewYearCountdownRepository(), widgetService);
+const newYearCountdownController = new NewYearCountdownController(newYearCountdownService);
+const newYearCountdownEventController = new NewYearCountdownEventController(
+  newYearCountdownService,
+  widgetService
+);
 const recapController = new RecapController(new RecapService(new RecapRepository()));
 
 const widgetTypeController = new WidgetTypeController(
@@ -603,6 +613,27 @@ server.delete(
 );
 server.post('/api/v1/export-video/test', exportVideoController.test.bind(exportVideoController));
 
+server.post(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.create.bind(newYearCountdownController)
+);
+server.get(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.get.bind(newYearCountdownController)
+);
+server.put(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.update.bind(newYearCountdownController)
+);
+server.post(
+  '/api/v1/new-year-countdown/refresh-key',
+  newYearCountdownController.refreshKey.bind(newYearCountdownController)
+);
+server.delete(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.delete.bind(newYearCountdownController)
+);
+
 server.get('/api/v1/recap/:year', recapController.get.bind(recapController));
 
 server.get('/api/v1/widgets', widgetController.list.bind(widgetController));
@@ -688,6 +719,10 @@ server.get(
 server.get(
   '/api/v1/events/reactive-reward/:userId',
   reactiveRewardEventController.sse.bind(reactiveRewardEventController)
+);
+server.get(
+  '/api/v1/events/new-year-countdown/:userId',
+  newYearCountdownEventController.sse.bind(newYearCountdownEventController)
 );
 server.get(
   '/api/v1/end-credit/:userId/records',

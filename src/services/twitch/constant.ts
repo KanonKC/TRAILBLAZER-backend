@@ -42,6 +42,8 @@ export const WIDGET_EVENT_TYPES: Record<WidgetTypeSlug, readonly TwitchEventType
         TwitchEventType.CHANNEL_BITS_USE,
         TwitchEventType.CHANNEL_CHAT_NOTIFICATION,
     ],
+    // Runs on the clock alone
+    [WidgetTypeSlug.NEW_YEAR_COUNTDOWN]: [],
 };
 
 /** Event types some widget can require. The health check only manages (creates/deletes) these; any other type is left alone. */
