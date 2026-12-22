@@ -9,4 +9,5 @@ export enum WidgetTypeSlug {
     RANDOM_DBD_KILLER = "random-dbd-killer",
     END_CREDIT = "end-credit",
     REACTIVE_REWARD = "reactive-reward",
+    CHRISTMAS_TREE = "christmas-tree",
 }

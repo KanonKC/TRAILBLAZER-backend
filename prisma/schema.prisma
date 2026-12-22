@@ -108,6 +108,7 @@ model Widget {
   widget_type        WidgetType?         @relation(fields: [widget_type_slug], references: [slug])
   randomDbdPerk      RandomDbdPerk?
   dropImage          DropImage?
+  christmasTree      ChristmasTree?
   exportVideo        ExportVideo?
   spotifySongRequest SpotifySongRequest?
   endCredit          EndCredit?
@@ -281,6 +282,34 @@ model DropImage {
   widget                 Widget   @relation(fields: [widget_id], references: [id], onDelete: Cascade)
   created_at             DateTime @default(now())
   updated_at             DateTime @updatedAt
+}
+
+model ChristmasTree {
+  id          String              @id @default(uuid())
+  public_key  String              @unique
+  accepting   Boolean             @default(true)
+  widget_id   String              @unique
+  widget      Widget              @relation(fields: [widget_id], references: [id], onDelete: Cascade)
+  ornaments   ChristmasOrnament[]
+  created_at  DateTime            @default(now())
+  updated_at  DateTime            @updatedAt
+}
+
+model ChristmasOrnament {
+  id         String        @id @default(uuid())
+  tree_id    String
+  tree       ChristmasTree @relation(fields: [tree_id], references: [id], onDelete: Cascade)
+  device_id  String
+  preset_key String?
+  image_key  String?
+  x          Float
+  y          Float
+  scale      Float         @default(1)
+  created_at DateTime      @default(now())
+  updated_at DateTime      @updatedAt
+
+  @@unique([tree_id, device_id])
+  @@index([tree_id])
 }
 
 model ExportVideo {

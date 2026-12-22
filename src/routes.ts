@@ -66,6 +66,11 @@ import multipart from '@fastify/multipart';
 import { FastifySSEPlugin } from 'fastify-sse-v2';
 import ClipShoutoutEventController from './controllers/clipShoutout/clipShoutout.event.controller';
 import DropImageEventController from './controllers/dropImage/dropImage.event.controller';
+import ChristmasTreeController from './controllers/christmasTree/christmasTree.controller';
+import ChristmasTreePublicController from './controllers/christmasTree/christmasTree.public.controller';
+import ChristmasTreeEventController from './controllers/christmasTree/christmasTree.event.controller';
+import ChristmasTreeRepository from './repositories/christmasTree/christmasTree.repository';
+import ChristmasTreeService from './services/widget/christmasTree/christmasTree.service';
 import EndCreditEventController from './controllers/endCredit/endCredit.event.controller';
 import FirstWordEventController from './controllers/firstWord/firstWord.event.controller';
 import SystemController from './controllers/system/system.controller';
@@ -134,6 +139,7 @@ const authRepository = new AuthRepository();
 
 const clipShoutoutRepository = new ClipShoutoutRepository();
 const dropImageRepository = new DropImageRepository();
+const christmasTreeRepository = new ChristmasTreeRepository();
 const endCreditRepository = new EndCreditRepository();
 
 const randomDbdPerkRepository = new RandomDbdPerkRepository();
@@ -183,6 +189,12 @@ const dropImageService = new DropImageService(
   sightengine,
   widgetService,
   overlayQueueService
+);
+const christmasTreeService = new ChristmasTreeService(
+  christmasTreeRepository,
+  userRepository,
+  widgetService,
+  sightengine
 );
 const endCreditService = new EndCreditService(
   endCreditRepository,
@@ -253,6 +265,9 @@ const clipShoutoutController = new ClipShoutoutController(
   clipShoutoutEventController
 );
 const dropImageController = new DropImageController(dropImageService);
+const christmasTreeController = new ChristmasTreeController(christmasTreeService);
+const christmasTreePublicController = new ChristmasTreePublicController(christmasTreeService);
+const christmasTreeEventController = new ChristmasTreeEventController(christmasTreeService, widgetService);
 const endCreditController = new EndCreditController(endCreditService);
 const dropImageEventController = new DropImageEventController(widgetService);
 const endCreditEventController = new EndCreditEventController(widgetService);
@@ -507,6 +522,36 @@ server.post(
 );
 server.delete('/api/v1/drop-image', dropImageController.delete.bind(dropImageController));
 
+server.get('/api/v1/christmas-tree', christmasTreeController.get.bind(christmasTreeController));
+server.post('/api/v1/christmas-tree', christmasTreeController.create.bind(christmasTreeController));
+server.put('/api/v1/christmas-tree', christmasTreeController.update.bind(christmasTreeController));
+server.delete('/api/v1/christmas-tree', christmasTreeController.delete.bind(christmasTreeController));
+server.post(
+  '/api/v1/christmas-tree/refresh-key',
+  christmasTreeController.refreshOverlayKey.bind(christmasTreeController)
+);
+server.post(
+  '/api/v1/christmas-tree/refresh-public-key',
+  christmasTreeController.refreshPublicKey.bind(christmasTreeController)
+);
+server.delete(
+  '/api/v1/christmas-tree/ornaments/:id',
+  christmasTreeController.removeOrnament.bind(christmasTreeController)
+);
+// Public (no login): the visitor decorates the tree, identified by an X-Device-Id header.
+server.get(
+  '/api/v1/public/christmas-tree/:publicKey',
+  christmasTreePublicController.get.bind(christmasTreePublicController)
+);
+server.put(
+  '/api/v1/public/christmas-tree/:publicKey/ornament',
+  christmasTreePublicController.save.bind(christmasTreePublicController)
+);
+server.get(
+  '/api/v1/public/christmas-tree/ornaments/:id/image',
+  christmasTreePublicController.image.bind(christmasTreePublicController)
+);
+
 server.post('/api/v1/end-credit', endCreditController.create.bind(endCreditController));
 server.get('/api/v1/end-credit', endCreditController.get.bind(endCreditController));
 server.put('/api/v1/end-credit', endCreditController.update.bind(endCreditController));
@@ -625,6 +670,14 @@ server.get(
 server.get(
   '/api/v1/events/drop-image/:userId',
   dropImageEventController.sse.bind(dropImageEventController)
+);
+server.get(
+  '/api/v1/events/christmas-tree/:userId',
+  christmasTreeEventController.sse.bind(christmasTreeEventController)
+);
+server.get(
+  '/api/v1/overlay/christmas-tree/:userId',
+  christmasTreeEventController.state.bind(christmasTreeEventController)
 );
 server.get(
   '/api/v1/events/random-dbd-killer/:userId',
