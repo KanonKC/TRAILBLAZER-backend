@@ -1,5 +1,5 @@
 import "dotenv/config";
-import server, { overlayQueueService } from "@/routes";
+import server, { overlayQueueService, configOverrideService } from "@/routes";
 import { connectRedis } from "@/libs/redis";
 import TLogger, { Layer } from "@/logging/logger";
 import config from "@/config";
@@ -11,6 +11,8 @@ const logger = new TLogger(Layer.OTHER, "index.main");
 async function main() {
   assertEventSubSecretConfigured(config.twitch.eventSubSecret);
   await connectRedis();
+  // Also starts the cron jobs, so that they use the schedule saved by an admin
+  await configOverrideService.start();
 
   server.listen({ port: 8080, host: "0.0.0.0" }, (err, address) => {
     if (err) {
@@ -29,6 +31,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, () => {
     logger.info({ message: `Received ${signal}, shutting down` });
     overlayQueueService.stop();
+    configOverrideService.stop();
     server.close().finally(() => process.exit(0));
   });
 }

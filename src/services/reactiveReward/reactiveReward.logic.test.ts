@@ -1,3 +1,4 @@
+import config from '@/config';
 import {
   PlaybackFacts,
   mediaFileProblem,
@@ -104,7 +105,6 @@ describe('Reactive Reward pricing', () => {
   const {
     pointsForActiveReactions,
     activeReactionsAllowedByPoints,
-    MAX_REACTIONS_PER_WIDGET,
   } = jest.requireActual('./reactiveReward.logic') as typeof import('./reactiveReward.logic');
 
   it.each([
@@ -127,7 +127,7 @@ describe('Reactive Reward pricing', () => {
     [2, 15],
     [3, 20],
     [9, 50],
-    [20, MAX_REACTIONS_PER_WIDGET],
+    [20, config.reactiveReward.maxReactions],
   ])('lets %i point(s) keep %i reactions active', (points, allowed) => {
     expect(activeReactionsAllowedByPoints(points)).toBe(allowed);
   });

@@ -1,3 +1,4 @@
+import config from "@/config";
 import Configurations from "@/config/index";
 import redis, { TTL } from "@/libs/redis";
 import { twitchAppAPI } from "@/libs/twurple";
@@ -157,7 +158,7 @@ export default class UserService {
 
         const cacheKey = CacheKey.generateTwitchAccessTokenKey(user.twitch_id)
 
-        await redis.set(`refresh_token:${refreshToken}`, user.id, TTL.ONE_WEEK);
+        await this.storeRefreshToken(refreshToken, user.id);
         await redis.set(cacheKey, token.accessToken, TTL.ONE_WEEK)
 
         return { accessToken, refreshToken, user };
@@ -177,6 +178,12 @@ export default class UserService {
         }
         await redis.set(cacheKey, JSON.stringify(user), TTL.ONE_DAY);
         return user;
+    }
+
+    private async storeRefreshToken(refreshToken: string, userId: string): Promise<void> {
+        await redis.set(`refresh_token:${refreshToken}`, userId, {
+            expiration: { type: "EX", value: config.session.refreshTokenTtlDays * 24 * 60 * 60 },
+        });
     }
 
     async refreshToken(refreshToken: string, transactionId?: string): Promise<{ accessToken: string, refreshToken: string }> {
@@ -205,7 +212,7 @@ export default class UserService {
         const newRefreshToken = generateRefreshToken();
 
         await redis.del(`refresh_token:${refreshToken}`);
-        await redis.set(`refresh_token:${newRefreshToken}`, user.id, TTL.ONE_WEEK);
+        await this.storeRefreshToken(newRefreshToken, user.id);
 
         return { accessToken: newAccessToken, refreshToken: newRefreshToken };
     }

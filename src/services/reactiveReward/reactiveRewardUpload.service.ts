@@ -1,41 +1,37 @@
+import config from '@/config';
 import { UploadedFileService } from '@/services/uploadedFile/uploadedFile.service';
 import PresignedUploadService, { PresignedUploadPolicy } from '@/services/presignedUpload/presignedUpload.service';
 import {
-  AUDIO_MAX_KB,
   AUDIO_MIME_TYPES,
-  IMAGE_MAX_KB,
   IMAGE_MIME_TYPES,
-  MAX_TIMED_MEDIA_DURATION_MS,
-  VIDEO_MAX_KB,
   VIDEO_MIME_TYPES,
 } from './reactiveReward.logic';
 
-const BYTES_PER_KB = 1024;
-const IMAGE_AND_AUDIO_TOKEN_TTL_SECONDS = 600;
-// A 20 MB video can take a while to upload on a slow connection
-const VIDEO_TOKEN_TTL_SECONDS = 900;
+const BYTES_PER_MB = 1024 * 1024;
 
 function buildReactiveRewardPolicy(uploads: UploadedFileService): PresignedUploadPolicy {
+  const { imageMaxMb, audioMaxMb, videoMaxMb, maxMediaSeconds } = config.reactiveReward;
+  const maxDurationMs = maxMediaSeconds * 1000;
   return {
     redisKeyPrefix: 'reactiveReward:upload:',
     // A prefix of its own so a bucket lifecycle rule can expire abandoned uploads without touching real files
     pendingKey: (ownerId, token) => `pending-uploads/${ownerId}/${token}`,
-    tokenTtlSeconds: (kind) => (kind === 'video' ? VIDEO_TOKEN_TTL_SECONDS : IMAGE_AND_AUDIO_TOKEN_TTL_SECONDS),
+    tokenTtlSeconds: (kind) => 60 * (kind === 'video' ? config.uploads.videoTokenTtlMinutes : config.uploads.tokenTtlMinutes),
     kinds: {
-      image: { types: IMAGE_MIME_TYPES, maxBytes: IMAGE_MAX_KB * BYTES_PER_KB },
+      image: { types: IMAGE_MIME_TYPES, maxBytes: imageMaxMb * BYTES_PER_MB },
       audio: {
         types: AUDIO_MIME_TYPES,
-        maxBytes: AUDIO_MAX_KB * BYTES_PER_KB,
-        maxDurationMs: MAX_TIMED_MEDIA_DURATION_MS,
+        maxBytes: audioMaxMb * BYTES_PER_MB,
+        maxDurationMs,
         invalidMediaMessage: 'Invalid audio file',
-        tooLongMessage: 'Audio must be at most 30 seconds',
+        tooLongMessage: `Audio must be at most ${maxMediaSeconds} seconds`,
       },
       video: {
         types: VIDEO_MIME_TYPES,
-        maxBytes: VIDEO_MAX_KB * BYTES_PER_KB,
-        maxDurationMs: MAX_TIMED_MEDIA_DURATION_MS,
+        maxBytes: videoMaxMb * BYTES_PER_MB,
+        maxDurationMs,
         invalidMediaMessage: 'Invalid video file',
-        tooLongMessage: 'Video must be at most 30 seconds',
+        tooLongMessage: `Video must be at most ${maxMediaSeconds} seconds`,
       },
     },
     assertCanStore: (ownerId, sizeBytes, transactionId) => uploads.assertCanStore(ownerId, sizeBytes, transactionId),
@@ -48,7 +44,7 @@ export default class ReactiveRewardUploadService {
   private readonly presignedUploads: PresignedUploadService;
 
   constructor(uploads: UploadedFileService) {
-    this.presignedUploads = new PresignedUploadService(uploads, buildReactiveRewardPolicy(uploads));
+    this.presignedUploads = new PresignedUploadService(uploads, () => buildReactiveRewardPolicy(uploads));
   }
 
   begin(ownerId: string, input: unknown, transactionId?: string) {

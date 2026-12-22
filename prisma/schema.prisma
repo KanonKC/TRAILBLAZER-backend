@@ -132,11 +132,25 @@ model AdminUser {
   last_login_at DateTime?
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
+
+  config_overrides ConfigOverride[]
 }
 
 enum AdminRole {
   SUPER_ADMIN
   ADMIN
+}
+
+/// A setting changed from the admin console. No row means the environment default applies.
+model ConfigOverride {
+  /// Key from src/config/definitions.ts
+  key           String     @id
+  /// Text form of the value; encrypted when the setting is a secret
+  value         String
+  updated_by_id String?
+  updated_by    AdminUser? @relation(fields: [updated_by_id], references: [id], onDelete: SetNull)
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @updatedAt
 }
 
 model WidgetType {

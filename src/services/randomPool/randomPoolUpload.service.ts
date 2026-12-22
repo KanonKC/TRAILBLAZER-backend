@@ -1,8 +1,9 @@
+import config from '@/config';
 import { BadRequestError } from '@/errors';
 import { UploadedFileService } from '@/services/uploadedFile/uploadedFile.service';
 import PresignedUploadService, { PresignedUploadPolicy } from '@/services/presignedUpload/presignedUpload.service';
 
-const TWO_MEGABYTES = 2 * 1024 * 1024;
+const BYTES_PER_MB = 1024 * 1024;
 const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'];
 const audioTypes = [
   'audio/mpeg',
@@ -16,18 +17,19 @@ const audioTypes = [
 
 /**
  * Random Pool's presigned upload rules. Its endpoints, Redis prefix, pending key layout, limits and messages are
- * public behaviour and stay exactly as they were: images and audio only (no video), 2 MB, audio up to 15 seconds.
+ * public behaviour and stay as they were: images and audio only (no video), audio up to 15 seconds. The size limit is an admin setting.
  */
 function buildRandomPoolPolicy(uploads: UploadedFileService): PresignedUploadPolicy {
+  const maxBytes = config.randomPool.uploadMaxMb * BYTES_PER_MB;
   return {
     redisKeyPrefix: 'randomPool:upload:',
     pendingKey: (ownerId, token) => `users/${ownerId}/pending/${token}`,
-    tokenTtlSeconds: () => 600,
+    tokenTtlSeconds: () => config.uploads.tokenTtlMinutes * 60,
     kinds: {
-      image: { types: imageTypes, maxBytes: TWO_MEGABYTES },
+      image: { types: imageTypes, maxBytes },
       audio: {
         types: audioTypes,
-        maxBytes: TWO_MEGABYTES,
+        maxBytes,
         maxDurationMs: 15_000,
         invalidMediaMessage: 'Invalid audio file',
         tooLongMessage: 'Audio must be at most 15 seconds',
@@ -46,7 +48,7 @@ export default class RandomPoolUploadService {
   private readonly presignedUploads: PresignedUploadService;
 
   constructor(uploads: UploadedFileService) {
-    this.presignedUploads = new PresignedUploadService(uploads, buildRandomPoolPolicy(uploads));
+    this.presignedUploads = new PresignedUploadService(uploads, () => buildRandomPoolPolicy(uploads));
   }
 
   begin(ownerId: string, input: unknown, transactionId?: string) {
