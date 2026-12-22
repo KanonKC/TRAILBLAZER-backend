@@ -1,3 +1,4 @@
+import config from '@/config';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/errors';
 import ReactiveRewardRepository, {
   ReactionRecord,
@@ -17,8 +18,7 @@ import { ReactionInput, reactionSchema } from './request';
 import {
   PlaybackFacts,
   ReactionMediaType,
-  MAX_REACTIONS_PER_WIDGET,
-  UNKNOWN_MEDIA_LENGTH_MS,
+  unknownMediaLengthMs,
   activeReactionsAllowedByPoints,
   mediaFileProblem,
   pointsForActiveReactions,
@@ -27,8 +27,7 @@ import {
   queueCeilingMs,
 } from './reactiveReward.logic';
 
-const SIGNED_URL_SECONDS = 3600;
-const REDEMPTION_DEDUPE_TTL_MS = 24 * 60 * 60 * 1000;
+const signedUrlSeconds = () => config.uploads.signedUrlTtlMinutes * 60;
 
 /** Only stable references: anything that can change or expire is read again when the job is dispatched. */
 interface ReactionPlayPayload {
@@ -66,7 +65,7 @@ export default class ReactiveRewardService {
     queue.register<ReactionPlayPayload>(WidgetTypeSlug.REACTIVE_REWARD, {
       channel: 'reactive-reward:play',
       event: 'reaction-play',
-      estimateDurationMs: () => UNKNOWN_MEDIA_LENGTH_MS + 5_000,
+      estimateDurationMs: () => unknownMediaLengthMs() + 5_000,
       resolve: (job) => this.resolveJob(job.payload, job.userId, job.transactionId),
     });
   }
@@ -90,8 +89,8 @@ export default class ReactiveRewardService {
     }
     const facts = playbackFactsOf(reaction);
     const [mediaUrl, soundUrl] = await Promise.all([
-      s3.getSignedURL(reaction.media_file.key, { expiresIn: SIGNED_URL_SECONDS }),
-      reaction.sound_file ? s3.getSignedURL(reaction.sound_file.key, { expiresIn: SIGNED_URL_SECONDS }) : null,
+      s3.getSignedURL(reaction.media_file.key, { expiresIn: signedUrlSeconds() }),
+      reaction.sound_file ? s3.getSignedURL(reaction.sound_file.key, { expiresIn: signedUrlSeconds() }) : null,
     ]);
     return {
       reaction_id: reaction.id,
@@ -113,8 +112,8 @@ export default class ReactiveRewardService {
     reaction: Reaction
   ) {
     const [mediaUrl, soundUrl] = await Promise.all([
-      reaction.media_file ? s3.getSignedURL(reaction.media_file.key, { expiresIn: SIGNED_URL_SECONDS }) : null,
-      reaction.sound_file ? s3.getSignedURL(reaction.sound_file.key, { expiresIn: SIGNED_URL_SECONDS }) : null,
+      reaction.media_file ? s3.getSignedURL(reaction.media_file.key, { expiresIn: signedUrlSeconds() }) : null,
+      reaction.sound_file ? s3.getSignedURL(reaction.sound_file.key, { expiresIn: signedUrlSeconds() }) : null,
     ]);
     return { ...reaction, media_url: mediaUrl, sound_url: soundUrl };
   }
@@ -132,7 +131,7 @@ export default class ReactiveRewardService {
       points_needed: pointsNeeded,
       points_available: pointsAvailable,
       active_limit: activeReactionsAllowedByPoints(pointsAvailable),
-      max_reactions: MAX_REACTIONS_PER_WIDGET,
+      max_reactions: config.reactiveReward.maxReactions,
     };
   }
 
@@ -309,7 +308,7 @@ export default class ReactiveRewardService {
       awaitsAck: true,
       durationMs: queueCeilingMs(playbackFactsOf(reaction)),
       dedupeKey: event.id,
-      dedupeTtlMs: REDEMPTION_DEDUPE_TTL_MS,
+      dedupeTtlMs: config.reactiveReward.redemptionDedupeHours * 60 * 60 * 1000,
       transactionId,
       payload: {
         reaction_id: reaction.id,

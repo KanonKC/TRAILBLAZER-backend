@@ -1,3 +1,4 @@
+import appConfig from "@/config";
 import { UploadedFileRepository } from "@/repositories/uploadedFile/uploadedFile.repository"
 import { CreateUploadedFileRequest, UpdateUploadedFileRequest, UploadedFileFilters } from "./request"
 import { prisma } from "@/libs/prisma"
@@ -45,7 +46,7 @@ export class UploadedFileService {
         let logger: TLogger = this.logger;
         logger = this.logger.setContext("service.uploadedFile.extend", transactionId);
         logger.info({ message: "Extending uploaded file with signed URL", data: { id: uf.id } });
-        const url = await s3.getSignedURL(uf.key, { expiresIn: 3600 })
+        const url = await s3.getSignedURL(uf.key, { expiresIn: appConfig.uploads.signedUrlTtlMinutes * 60 })
         return {
             ...uf,
             url

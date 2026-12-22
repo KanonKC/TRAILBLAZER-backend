@@ -21,7 +21,7 @@ import { ListResponse, Pagination } from "../../response";
 import WidgetService from "../widget.service";
 import OverlayQueueService from "@/services/overlayQueue/overlayQueue.service";
 import { WidgetTypeSlug } from "@/services/constant";
-import { FIRST_WORD_FALLBACK_DURATION_MS } from "@/services/overlayQueue/constants";
+import appConfig from "@/config";
 
 /** What a queued greeting carries until it is dispatched. */
 interface FirstWordJobPayload {
@@ -364,10 +364,10 @@ export default class FirstWordService {
             channel: "first-word-audio",
             event: "audio",
             resolve: async (job) => {
-                const url = await s3.getSignedURL(job.payload.audioKey, { expiresIn: 3600 });
+                const url = await s3.getSignedURL(job.payload.audioKey, { expiresIn: appConfig.uploads.signedUrlTtlMinutes * 60 });
                 return { url, audioUrl: url, volume: job.payload.volume }
             },
-            estimateDurationMs: () => FIRST_WORD_FALLBACK_DURATION_MS,
+            estimateDurationMs: () => appConfig.overlayQueue.firstWordFallbackMs,
         })
     }
 

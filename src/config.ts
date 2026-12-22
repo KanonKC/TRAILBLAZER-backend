@@ -6,6 +6,17 @@ configDotenv()
 
 const environment = makeEnvironment(process.env.ENV || "")
 
+function numberFromEnv(name: string, fallback: number): number {
+    const raw = process.env[name]?.trim();
+    const value = Number(raw);
+    return raw && Number.isFinite(value) ? value : fallback;
+}
+
+/**
+ * Environment values, with code defaults behind them. Settings listed in `config/definitions.ts` can also be overridden
+ * from the admin console: `config/overrides.ts` writes those values into this same object, so always read a setting
+ * through `config` when it is needed instead of copying it into a constant.
+ */
 const config: Configurations = {
     env: environment,
     origin: process.env.ORIGIN || "",
@@ -15,6 +26,11 @@ const config: Configurations = {
     jwtSecret: process.env.JWT_SECRET || "",
     cookieSecret: process.env.COOKIE_SECRET || "",
     frontendOrigin: process.env.FRONTEND_ORIGIN || "",
+    configEncryptionKey: process.env.CONFIG_ENCRYPTION_KEY || "",
+    session: {
+        accessTokenTtlMinutes: numberFromEnv("ACCESS_TOKEN_TTL_MINUTES", 15),
+        refreshTokenTtlDays: numberFromEnv("REFRESH_TOKEN_TTL_DAYS", 7)
+    },
     twitch: {
         clientId: process.env.TWITCH_CLIENT_ID || "",
         clientSecret: process.env.TWITCH_CLIENT_SECRET || "",
@@ -31,8 +47,10 @@ const config: Configurations = {
             // A stream counts as "started while the subscription was down" if it began within this window (interval + buffer)
             // Deleting subscriptions is opt-in: a wrong 'desired' set would otherwise unsubscribe live users
             deleteEnabled: process.env.EVENTSUB_HEALTHCHECK_DELETE_ENABLED === "true",
-            liveLookbackMs: Number(process.env.EVENTSUB_HEALTHCHECK_LIVE_LOOKBACK_MS) || 65 * 60 * 1000
-        }
+            liveLookbackMs: numberFromEnv("EVENTSUB_HEALTHCHECK_LIVE_LOOKBACK_MS", 65 * 60 * 1000),
+            maxDeleteRatio: numberFromEnv("EVENTSUB_HEALTHCHECK_MAX_DELETE_RATIO", 0.3)
+        },
+        redemptionClaimTtlHours: numberFromEnv("REDEMPTION_CLAIM_TTL_HOURS", 24)
     },
     twitchGql: {
         clientId: process.env.TWITCH_GQL_CLIENT_ID || "",
@@ -75,8 +93,50 @@ const config: Configurations = {
         redirectUrl: process.env.SPOTIFY_REDIRECT_URL || ""
     },
     randomDbdPerk: {
-        totalKillerPerkCount: Number(process.env.RANDOM_DBD_PERK_TOTAL_KILLER_PERK_COUNT) || 145,
-        totalSurvivorPerkCount: Number(process.env.RANDOM_DBD_PERK_TOTAL_SURVIVOR_PERK_COUNT) || 180
+        totalKillerPerkCount: numberFromEnv("RANDOM_DBD_PERK_TOTAL_KILLER_PERK_COUNT", 145),
+        totalSurvivorPerkCount: numberFromEnv("RANDOM_DBD_PERK_TOTAL_SURVIVOR_PERK_COUNT", 180)
+    },
+    planQuota: {
+        free: numberFromEnv("PLAN_QUOTA_FREE", 1),
+        pro: numberFromEnv("PLAN_QUOTA_PRO", 10)
+    },
+    referral: {
+        firstMilestoneCount: numberFromEnv("REFERRAL_FIRST_MILESTONE_COUNT", 1),
+        secondMilestoneCount: numberFromEnv("REFERRAL_SECOND_MILESTONE_COUNT", 2),
+        thirdMilestoneCount: numberFromEnv("REFERRAL_THIRD_MILESTONE_COUNT", 3)
+    },
+    uploads: {
+        tokenTtlMinutes: numberFromEnv("UPLOAD_TOKEN_TTL_MINUTES", 10),
+        // A large video can take a while to upload on a slow connection
+        videoTokenTtlMinutes: numberFromEnv("UPLOAD_VIDEO_TOKEN_TTL_MINUTES", 15),
+        signedUrlTtlMinutes: numberFromEnv("UPLOAD_SIGNED_URL_TTL_MINUTES", 60)
+    },
+    randomPool: {
+        uploadMaxMb: numberFromEnv("RANDOM_POOL_UPLOAD_MAX_MB", 2)
+    },
+    reactiveReward: {
+        maxReactions: numberFromEnv("REACTIVE_REWARD_MAX_REACTIONS", 50),
+        firstPointReactions: numberFromEnv("REACTIVE_REWARD_FIRST_POINT_REACTIONS", 10),
+        extraPointReactions: numberFromEnv("REACTIVE_REWARD_EXTRA_POINT_REACTIONS", 5),
+        imageMaxMb: numberFromEnv("REACTIVE_REWARD_IMAGE_MAX_MB", 2),
+        audioMaxMb: numberFromEnv("REACTIVE_REWARD_AUDIO_MAX_MB", 2),
+        videoMaxMb: numberFromEnv("REACTIVE_REWARD_VIDEO_MAX_MB", 20),
+        maxMediaSeconds: numberFromEnv("REACTIVE_REWARD_MAX_MEDIA_SECONDS", 30),
+        redemptionDedupeHours: numberFromEnv("REACTIVE_REWARD_REDEMPTION_DEDUPE_HOURS", 24)
+    },
+    overlayQueue: {
+        gapMs: numberFromEnv("OVERLAY_QUEUE_GAP_MS", 2_000),
+        maxItems: numberFromEnv("OVERLAY_QUEUE_MAX_ITEMS", 100),
+        firstWordFallbackMs: numberFromEnv("FIRST_WORD_FALLBACK_DURATION_MS", 8_000),
+        clipTailMs: numberFromEnv("CLIP_SHOUTOUT_TAIL_MS", 3_000)
+    },
+    recap: {
+        topViewers: numberFromEnv("RECAP_TOP_VIEWERS", 5),
+        topRaiders: numberFromEnv("RECAP_TOP_RAIDERS", 3)
+    },
+    jobs: {
+        tierAdjustmentCron: process.env.TIER_ADJUSTMENT_CRON || "0 6 * * *",
+        tokenRefreshCron: process.env.TOKEN_REFRESH_CRON || "0 6 * * *"
     }
 }
 

@@ -9,6 +9,12 @@ export default interface Configurations {
     jwtSecret: string;
     cookieSecret: string;
     frontendOrigin: string;
+    /** Encrypts the secrets that admins save in the database. Empty = secrets cannot be saved there. */
+    configEncryptionKey: string;
+    session: {
+        accessTokenTtlMinutes: number;
+        refreshTokenTtlDays: number;
+    }
     twitch: {
         clientId: string;
         clientSecret: string;
@@ -22,7 +28,9 @@ export default interface Configurations {
             cron: string;
             liveLookbackMs: number;
             deleteEnabled: boolean;
+            maxDeleteRatio: number;
         };
+        redemptionClaimTtlHours: number;
     }
     twitchGql: {
         clientId: string;
@@ -67,5 +75,46 @@ export default interface Configurations {
     randomDbdPerk: {
         totalKillerPerkCount: number;
         totalSurvivorPerkCount: number;
+    }
+    planQuota: {
+        free: number;
+        pro: number;
+    }
+    referral: {
+        firstMilestoneCount: number;
+        secondMilestoneCount: number;
+        thirdMilestoneCount: number;
+    }
+    uploads: {
+        tokenTtlMinutes: number;
+        videoTokenTtlMinutes: number;
+        signedUrlTtlMinutes: number;
+    }
+    randomPool: {
+        uploadMaxMb: number;
+    }
+    reactiveReward: {
+        maxReactions: number;
+        firstPointReactions: number;
+        extraPointReactions: number;
+        imageMaxMb: number;
+        audioMaxMb: number;
+        videoMaxMb: number;
+        maxMediaSeconds: number;
+        redemptionDedupeHours: number;
+    }
+    overlayQueue: {
+        gapMs: number;
+        maxItems: number;
+        firstWordFallbackMs: number;
+        clipTailMs: number;
+    }
+    recap: {
+        topViewers: number;
+        topRaiders: number;
+    }
+    jobs: {
+        tierAdjustmentCron: string;
+        tokenRefreshCron: string;
     }
 }

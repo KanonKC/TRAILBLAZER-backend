@@ -19,9 +19,8 @@ const FRESH_PENDING_VERIFICATION_MS = 10 * 60 * 1000;
 const USER_CONCURRENCY = 5;
 const STREAMS_BATCH_SIZE = 100;
 const MISSING_STATUS = "missing";
-const MAX_DELETE_RATIO = 0.3;
 const MIN_MANAGED_FOR_RATIO_CHECK = 20;
-// Legacy-route subscriptions are retired gradually. This must stay clearly below MAX_DELETE_RATIO, because
+// Legacy-route subscriptions are retired gradually. This must stay clearly below eventSubHealthCheck.maxDeleteRatio, because
 // guardDeletes cancels every delete in the round once the ratio is exceeded, which would stall the migration.
 const LEGACY_DELETE_RATIO_PER_ROUND = 0.25;
 
@@ -293,7 +292,7 @@ export default class EventSubReconcilerService {
         let reason: string | null = null;
         if (!config.twitch.eventSubHealthCheck.deleteEnabled) reason = "deletes disabled";
         else if (desired.size === 0 && managedCount > 0) reason = "no desired subscriptions but managed ones exist";
-        else if (managedCount >= MIN_MANAGED_FOR_RATIO_CHECK && deletes / managedCount > MAX_DELETE_RATIO) reason = "delete ratio too high";
+        else if (managedCount >= MIN_MANAGED_FOR_RATIO_CHECK && deletes / managedCount > config.twitch.eventSubHealthCheck.maxDeleteRatio) reason = "delete ratio too high";
         if (!reason) return;
 
         logger.warn({ message: "Skipping EventSub deletes", data: { reason, deletes, managed: managedCount } });

@@ -23,6 +23,10 @@ import ExportVideoController from './controllers/exportVideo/exportVideo.control
 import AdminController from './controllers/admin/admin.controller';
 import WidgetController from './controllers/widget/widget.controller';
 import DropImageController from './controllers/dropImage/dropImage.controller';
+import NewYearCountdownController from './controllers/newYearCountdown/newYearCountdown.controller';
+import NewYearCountdownEventController from './controllers/newYearCountdown/newYearCountdown.event.controller';
+import NewYearCountdownRepository from './repositories/newYearCountdown/newYearCountdown.repository';
+import NewYearCountdownService from './services/widget/newYearCountdown/newYearCountdown.service';
 import TwitchChannelChatMessageEvent from './events/twitch/channelChatMessage/channelChatMessage.event';
 import UploadedFileController from './controllers/uploadedFile/uploadedFile.controller';
 import ExportVideoRepository from './repositories/exportVideo/exportVideo.repository';
@@ -66,6 +70,11 @@ import multipart from '@fastify/multipart';
 import { FastifySSEPlugin } from 'fastify-sse-v2';
 import ClipShoutoutEventController from './controllers/clipShoutout/clipShoutout.event.controller';
 import DropImageEventController from './controllers/dropImage/dropImage.event.controller';
+import ChristmasTreeController from './controllers/christmasTree/christmasTree.controller';
+import ChristmasTreePublicController from './controllers/christmasTree/christmasTree.public.controller';
+import ChristmasTreeEventController from './controllers/christmasTree/christmasTree.event.controller';
+import ChristmasTreeRepository from './repositories/christmasTree/christmasTree.repository';
+import ChristmasTreeService from './services/widget/christmasTree/christmasTree.service';
 import EndCreditEventController from './controllers/endCredit/endCredit.event.controller';
 import FirstWordEventController from './controllers/firstWord/firstWord.event.controller';
 import SystemController from './controllers/system/system.controller';
@@ -92,7 +101,7 @@ import LinkedAccountController from './controllers/linkedAccount/linkedAccount.c
 import LinkedAccountRepository from './repositories/linkedAccount/linkedAccount.repository';
 import LinkedAccountService from './services/linkedAccount/linkedAccount.service';
 import { AuthMiddleware, AdminAuthMiddleware } from './controllers/middleware';
-import { Google, Discord, Spotify } from 'arctic';
+import { Google } from 'arctic';
 import TbCron from './cron';
 import EventSubReconcilerRepository from "./repositories/eventSubReconciler/eventSubReconciler.repository";
 import EventSubReconcilerService from "./services/twitch/eventSubReconciler/eventSubReconciler.service";
@@ -101,30 +110,19 @@ import AdminAuthService from './services/admin/auth/adminAuth.service';
 import AdminAuthController from './controllers/admin/auth/adminAuth.controller';
 import AdminUserService from './services/admin/user/adminUser.service';
 import AdminUserController from './controllers/admin/user/adminUser.controller';
+import ConfigOverrideRepository from './repositories/configOverride/configOverride.repository';
+import ConfigOverrideService from './services/config/configOverride.service';
+import AdminConfigService from './services/admin/config/adminConfig.service';
+import AdminConfigController from './controllers/admin/config/adminConfig.controller';
 import WidgetTypeService from './services/widgetType/widgetType.service';
 
 // Providers
 const twitchGql = new TwitchGql(config);
 const sightengine = new Sightengine(config);
-const googleOAuth = new Google(
-  config.youtube.clientId,
-  config.youtube.clientSecret,
-  config.youtube.redirectUrl
-);
 const googleAdminOAuth = new Google(
   config.googleAdmin.clientId,
   config.googleAdmin.clientSecret,
   config.googleAdmin.redirectUrl
-);
-const discordOAuth = new Discord(
-  config.discord.clientId,
-  config.discord.clientSecret,
-  config.discord.redirectUrl
-);
-const spotifyOAuth = new Spotify(
-  config.spotify.clientId,
-  config.spotify.clientSecret,
-  config.spotify.redirectUrl
 );
 
 // Repository Layer
@@ -134,6 +132,7 @@ const authRepository = new AuthRepository();
 
 const clipShoutoutRepository = new ClipShoutoutRepository();
 const dropImageRepository = new DropImageRepository();
+const christmasTreeRepository = new ChristmasTreeRepository();
 const endCreditRepository = new EndCreditRepository();
 
 const randomDbdPerkRepository = new RandomDbdPerkRepository();
@@ -184,6 +183,12 @@ const dropImageService = new DropImageService(
   widgetService,
   overlayQueueService
 );
+const christmasTreeService = new ChristmasTreeService(
+  christmasTreeRepository,
+  userRepository,
+  widgetService,
+  sightengine
+);
 const endCreditService = new EndCreditService(
   endCreditRepository,
   userRepository,
@@ -206,13 +211,7 @@ const randomDBDKillerService = new RandomDBDKillerService(
 );
 const uploadedFileService = new UploadedFileService(config, uploadedFileRepository, userService);
 const twitchService = new TwitchService(authService);
-const linkedAccountService = new LinkedAccountService(
-  config,
-  linkedAccountRepository,
-  googleOAuth,
-  discordOAuth,
-  spotifyOAuth
-);
+const linkedAccountService = new LinkedAccountService(config, linkedAccountRepository);
 const exportVideoService = new ExportVideoService(
   exportVideoRepository,
   userService,
@@ -253,12 +252,15 @@ const clipShoutoutController = new ClipShoutoutController(
   clipShoutoutEventController
 );
 const dropImageController = new DropImageController(dropImageService);
+const christmasTreeController = new ChristmasTreeController(christmasTreeService);
+const christmasTreePublicController = new ChristmasTreePublicController(christmasTreeService);
+const christmasTreeEventController = new ChristmasTreeEventController(christmasTreeService, widgetService);
 const endCreditController = new EndCreditController(endCreditService);
 const dropImageEventController = new DropImageEventController(widgetService);
 const endCreditEventController = new EndCreditEventController(widgetService);
 const randomDbdPerkController = new RandomDbdPerkController(randomDbdPerkService);
 const rewardBindingRepository = new RewardBindingRepository();
-const randomPoolService = new RandomPoolService(new RandomPoolRepository(), widgetService, overlayQueueService, twitchService, config.twitch.defaultBotId, rewardBindingRepository);
+const randomPoolService = new RandomPoolService(new RandomPoolRepository(), widgetService, overlayQueueService, twitchService, () => config.twitch.defaultBotId, rewardBindingRepository);
 const randomPoolController = new RandomPoolController(randomPoolService, new RandomPoolUploadService(uploadedFileService));
 const reactiveRewardService = new ReactiveRewardService(
   new ReactiveRewardRepository(),
@@ -276,6 +278,12 @@ const reactiveRewardController = new ReactiveRewardController(
 const randomDBDKillerController = new RandomDBDKillerController(randomDBDKillerService);
 const randomDBDKillerEventController = new RandomDBDKillerEventController(widgetService);
 const dbdKillerMasterController = new DBDKillerMasterController(dbdKillerMasterRepository);
+const newYearCountdownService = new NewYearCountdownService(new NewYearCountdownRepository(), widgetService);
+const newYearCountdownController = new NewYearCountdownController(newYearCountdownService);
+const newYearCountdownEventController = new NewYearCountdownEventController(
+  newYearCountdownService,
+  widgetService
+);
 const recapController = new RecapController(new RecapService(new RecapRepository()));
 
 const widgetTypeController = new WidgetTypeController(
@@ -321,6 +329,14 @@ const twitchChannelBitsUseEvent = new TwitchChannelBitsUseEvent(endCreditService
 // Cron
 const eventSubReconcilerService = new EventSubReconcilerService(eventSubReconcilerRepository, firstWordService, endCreditService);
 const tbCron = new TbCron(userService, linkedAccountService, eventSubReconcilerService);
+
+// Settings that admins can change; index.ts starts this before the server listens
+const configOverrideRepository = new ConfigOverrideRepository();
+const configOverrideService = new ConfigOverrideService(configOverrideRepository, tbCron);
+const adminConfigController = new AdminConfigController(
+  new AdminConfigService(configOverrideRepository, configOverrideService),
+  adminAuthMiddleware
+);
 
 // genReqId is a UUID (not fastify's default incrementing counter) so it can
 // be safely used as the transaction_id threaded through every log line for
@@ -378,6 +394,13 @@ server.delete(
 server.get(
   '/api/v1/admin/twitch/events',
   adminUserController.listEventDefinitions.bind(adminUserController)
+);
+
+server.get('/api/v1/admin/configs', adminConfigController.list.bind(adminConfigController));
+server.put('/api/v1/admin/configs', adminConfigController.update.bind(adminConfigController));
+server.post(
+  '/api/v1/admin/configs/:key/reveal',
+  adminConfigController.revealSecret.bind(adminConfigController)
 );
 
 server.post('/api/v1/admin/widget-types', widgetTypeController.create.bind(widgetTypeController));
@@ -507,6 +530,36 @@ server.post(
 );
 server.delete('/api/v1/drop-image', dropImageController.delete.bind(dropImageController));
 
+server.get('/api/v1/christmas-tree', christmasTreeController.get.bind(christmasTreeController));
+server.post('/api/v1/christmas-tree', christmasTreeController.create.bind(christmasTreeController));
+server.put('/api/v1/christmas-tree', christmasTreeController.update.bind(christmasTreeController));
+server.delete('/api/v1/christmas-tree', christmasTreeController.delete.bind(christmasTreeController));
+server.post(
+  '/api/v1/christmas-tree/refresh-key',
+  christmasTreeController.refreshOverlayKey.bind(christmasTreeController)
+);
+server.post(
+  '/api/v1/christmas-tree/refresh-public-key',
+  christmasTreeController.refreshPublicKey.bind(christmasTreeController)
+);
+server.delete(
+  '/api/v1/christmas-tree/ornaments/:id',
+  christmasTreeController.removeOrnament.bind(christmasTreeController)
+);
+// Public (no login): the visitor decorates the tree, identified by an X-Device-Id header.
+server.get(
+  '/api/v1/public/christmas-tree/:publicKey',
+  christmasTreePublicController.get.bind(christmasTreePublicController)
+);
+server.put(
+  '/api/v1/public/christmas-tree/:publicKey/ornament',
+  christmasTreePublicController.save.bind(christmasTreePublicController)
+);
+server.get(
+  '/api/v1/public/christmas-tree/ornaments/:id/image',
+  christmasTreePublicController.image.bind(christmasTreePublicController)
+);
+
 server.post('/api/v1/end-credit', endCreditController.create.bind(endCreditController));
 server.get('/api/v1/end-credit', endCreditController.get.bind(endCreditController));
 server.put('/api/v1/end-credit', endCreditController.update.bind(endCreditController));
@@ -559,6 +612,27 @@ server.delete(
   exportVideoController.deleteHistory.bind(exportVideoController)
 );
 server.post('/api/v1/export-video/test', exportVideoController.test.bind(exportVideoController));
+
+server.post(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.create.bind(newYearCountdownController)
+);
+server.get(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.get.bind(newYearCountdownController)
+);
+server.put(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.update.bind(newYearCountdownController)
+);
+server.post(
+  '/api/v1/new-year-countdown/refresh-key',
+  newYearCountdownController.refreshKey.bind(newYearCountdownController)
+);
+server.delete(
+  '/api/v1/new-year-countdown',
+  newYearCountdownController.delete.bind(newYearCountdownController)
+);
 
 server.get('/api/v1/recap/:year', recapController.get.bind(recapController));
 
@@ -627,6 +701,14 @@ server.get(
   dropImageEventController.sse.bind(dropImageEventController)
 );
 server.get(
+  '/api/v1/events/christmas-tree/:userId',
+  christmasTreeEventController.sse.bind(christmasTreeEventController)
+);
+server.get(
+  '/api/v1/overlay/christmas-tree/:userId',
+  christmasTreeEventController.state.bind(christmasTreeEventController)
+);
+server.get(
   '/api/v1/events/random-dbd-killer/:userId',
   randomDBDKillerEventController.sse.bind(randomDBDKillerEventController)
 );
@@ -637,6 +719,10 @@ server.get(
 server.get(
   '/api/v1/events/reactive-reward/:userId',
   reactiveRewardEventController.sse.bind(reactiveRewardEventController)
+);
+server.get(
+  '/api/v1/events/new-year-countdown/:userId',
+  newYearCountdownEventController.sse.bind(newYearCountdownEventController)
 );
 server.get(
   '/api/v1/end-credit/:userId/records',
@@ -685,10 +771,9 @@ server.post(
   twitchChannelBitsUseEvent.handle.bind(twitchChannelBitsUseEvent)
 );
 
-tbCron.run();
 randomPoolController.register(server);
 reactiveRewardController.register(server);
 overlayQueueService.start();
 
-export { overlayQueueService };
+export { overlayQueueService, configOverrideService };
 export default server;

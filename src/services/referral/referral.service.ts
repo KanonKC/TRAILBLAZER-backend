@@ -1,3 +1,4 @@
+import config from "@/config";
 import crypto from "crypto";
 import TLogger, { Layer } from "@/logging/logger";
 import ReferralRepository from "@/repositories/referral/referral.repository";
@@ -80,19 +81,17 @@ export default class ReferralService {
                 }, tx, transactionId);
                 this.logger.info({ message: "Applied referee reward", data: { refereeId } });
 
-                // 4. Apply Inviter Rewards (Milestones: 1, 2, 3)
+                // 4. Apply Inviter Rewards (Milestones, see config.referral)
                 // TODO: If a reward fails to apply for count 1, it won't be 
                 // re-evaluated when count becomes 2.
                 const referralCount = await this.referralRepository.countReferralsByReferrerId(referrerId, tx, transactionId);
 
-                let inviterUpdate: any = {};
-                if (referralCount === 1) {
-                    inviterUpdate = { extra_widget_quota: { increment: 1 } };
-                } else if (referralCount === 2) {
-                    inviterUpdate = { max_storage_mb: { increment: 15 } };
-                } else if (referralCount === 3) {
-                    inviterUpdate = { extra_widget_quota: { increment: 1 } };
-                }
+                const { firstMilestoneCount, secondMilestoneCount, thirdMilestoneCount } = config.referral;
+                // Counted instead of chained with else-if: an admin may put two rewards at the same number
+                const widgetQuota = [firstMilestoneCount, thirdMilestoneCount].filter((count) => count === referralCount).length;
+                const inviterUpdate: any = {};
+                if (widgetQuota > 0) inviterUpdate.extra_widget_quota = { increment: widgetQuota };
+                if (referralCount === secondMilestoneCount) inviterUpdate.max_storage_mb = { increment: 15 };
 
                 if (Object.keys(inviterUpdate).length > 0) {
                     await this.userService.update(referrerId, inviterUpdate, tx, transactionId);
@@ -117,10 +116,10 @@ export default class ReferralService {
             count,
             code: referralCode?.code || null,
             milestones: [
-                { count: 1, reward: "+1 Widget Quota", reached: count >= 1 },
-                { count: 2, reward: "+15 MB Storage", reached: count >= 2 },
-                { count: 3, reward: "+1 Widget Quota", reached: count >= 3 },
-            ]
+                { count: config.referral.firstMilestoneCount, reward: "+1 Widget Quota" },
+                { count: config.referral.secondMilestoneCount, reward: "+15 MB Storage" },
+                { count: config.referral.thirdMilestoneCount, reward: "+1 Widget Quota" },
+            ].map((milestone) => ({ ...milestone, reached: count >= milestone.count }))
         };
     }
 }

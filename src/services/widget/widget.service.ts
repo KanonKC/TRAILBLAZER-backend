@@ -8,7 +8,7 @@ import UserService from "../user/user.service";
 import { ListResponse, Pagination } from "../response";
 import { ExtendedWidget } from "@/repositories/widget/response";
 import UserRepository from "@/repositories/user/user.repository";
-import { UserTier, PLAN_QUOTA } from "../user/constant";
+import { planQuotaOfTier } from "../user/constant";
 import { WidgetQuotaLimitError } from "./error";
 import { prisma } from "@/libs/prisma";
 
@@ -95,7 +95,7 @@ export default class WidgetService {
             if (isEnabling === false) return; // Disabling is always allowed
 
             const user = await this.userService.get(userId, transactionId);
-            const baseQuota = PLAN_QUOTA[user.tier >= UserTier.PRO_TIER ? UserTier.PRO_TIER : UserTier.FREE_TIER];
+            const baseQuota = planQuotaOfTier(user.tier);
             const quota = baseQuota + user.extra_widget_quota;
 
             let currentWidgetCost = 1;
@@ -154,7 +154,7 @@ export default class WidgetService {
         const handler = widget.widget_type_slug ? this.enableHandlers.get(widget.widget_type_slug) : undefined;
         if (value && !skipBeforeEnable) await handler?.beforeEnable?.(id, userId, transactionId);
         const user = await this.userService.get(userId, transactionId);
-        const quota = PLAN_QUOTA[user.tier >= UserTier.PRO_TIER ? UserTier.PRO_TIER : UserTier.FREE_TIER] + user.extra_widget_quota;
+        const quota = planQuotaOfTier(user.tier) + user.extra_widget_quota;
         await this.widgetRepository.updateEnabledWithinQuota(id, userId, value, quota, transactionId);
         await redis.del(`widget:${id}`);
         await redis.del(`widget:total:owner:${userId}`);
@@ -167,7 +167,7 @@ export default class WidgetService {
         const widget = await this.get(id, transactionId);
         const cost = widget.widget_type?.cost ?? 1;
         const user = await this.userService.get(userId, transactionId);
-        const baseQuota = PLAN_QUOTA[user.tier >= UserTier.PRO_TIER ? UserTier.PRO_TIER : UserTier.FREE_TIER];
+        const baseQuota = planQuotaOfTier(user.tier);
         const quota = baseQuota + user.extra_widget_quota;
         const usedQuota = await this.widgetRepository.getEnabledQuotaUsed(userId, [id], transactionId);
         const isEnabled = usedQuota + cost <= quota && await this.isAvailable(userId, id, transactionId);
@@ -295,7 +295,7 @@ export default class WidgetService {
         logger = this.logger.setContext("service.widget.getQuota", transactionId);
         logger.info({ message: "Fetching quota info", data: { userId } });
         const user = await this.userService.get(userId, transactionId);
-        const baseQuota = PLAN_QUOTA[user.tier >= UserTier.PRO_TIER ? UserTier.PRO_TIER : UserTier.FREE_TIER];
+        const baseQuota = planQuotaOfTier(user.tier);
         const total_quota = baseQuota + user.extra_widget_quota;
         const used_quota = await this.widgetRepository.getEnabledQuotaUsed(userId, undefined, transactionId);
         const remaining_quota = Math.max(0, total_quota - used_quota);
