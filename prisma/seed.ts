@@ -150,6 +150,15 @@ const widgetTypes = [
     is_active: true,
     availability: "whitelist_only",
   },
+  {
+    slug: "new-year-countdown",
+    display_name: "New Year Countdown",
+    description: "นับถอยหลังสู่ปีใหม่ 2027 บนหน้าจอสตรีม ปรับฟอนต์ สี และพื้นหลังได้เอง",
+    cost: 1,
+    theme_color: "#fbbf24",
+    href: "/dashboard/widgets/new-year-countdown",
+    is_active: true,
+  },
 ];
 
 async function seedBootstrapAdmin() {

@@ -116,6 +116,7 @@ model Widget {
   instance_key       String              @default("")
   random_pool_config RandomPoolConfig?
   reactive_reward    ReactiveReward?
+  new_year_countdown NewYearCountdown?
 
   @@unique([twitch_id, widget_type_slug, instance_key])
   @@unique([owner_id, widget_type_slug, instance_key])
@@ -589,4 +590,17 @@ model WidgetActivationLog {
   created_at       DateTime @default(now())
 
   @@index([owner_id, created_at])
+}
+
+/// Counts down to the new year on the overlay. The target time is a constant in the service, not a column.
+model NewYearCountdown {
+  id               String   @id @default(uuid())
+  widget_id        String   @unique
+  widget           Widget   @relation(fields: [widget_id], references: [id], onDelete: Cascade)
+  /// Validated by countdownStyleSchema: font, text colour, stroke, glow, shadow, background
+  style            Json
+  /// Replaces the numbers once the countdown ends. Null keeps them at zero.
+  finished_message String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
 }
