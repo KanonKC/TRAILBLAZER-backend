@@ -1,8 +1,9 @@
+import config from "@/config";
 import { publisher } from "@/libs/redis";
 import NewYearCountdownRepository from "@/repositories/newYearCountdown/newYearCountdown.repository";
 import { updateNewYearCountdownSchema } from "@/controllers/newYearCountdown/schemas";
 import WidgetService, { WidgetEnableHandler } from "../widget.service";
-import NewYearCountdownService, { COUNTDOWN_CHANNEL, COUNTDOWN_TARGET_AT } from "./newYearCountdown.service";
+import NewYearCountdownService, { COUNTDOWN_CHANNEL } from "./newYearCountdown.service";
 import { DEFAULT_COUNTDOWN_STYLE } from "./style";
 
 jest.mock("@/libs/redis", () => ({ __esModule: true, default: {}, publisher: { publish: jest.fn() }, TTL: {} }));
@@ -43,8 +44,16 @@ describe("NewYearCountdownService", () => {
         );
     });
 
-    it("targets midnight on 1 January 2027 in Thailand", () => {
-        expect(new Date(COUNTDOWN_TARGET_AT).toISOString()).toBe("2026-12-31T17:00:00.000Z");
+    it("targets midnight on 1 January 2027 in Thailand, unless an admin changes it", async () => {
+        const defaultTarget = config.newYearCountdown.targetAt;
+        expect(new Date(defaultTarget).toISOString()).toBe("2026-12-31T17:00:00.000Z");
+        config.newYearCountdown.targetAt = "2028-01-01T00:00:00+07:00";
+        try {
+            await expect(service.getOverlayConfig(user.id)).resolves.toMatchObject({ target_at: "2028-01-01T00:00:00+07:00" });
+            await expect(service.getByUserId(user.id)).resolves.toMatchObject({ target_at: "2028-01-01T00:00:00+07:00" });
+        } finally {
+            config.newYearCountdown.targetAt = defaultTarget;
+        }
     });
 
     it("creates one countdown per streamer with the default style", async () => {
@@ -53,7 +62,7 @@ describe("NewYearCountdownService", () => {
         expect(repository.create).toHaveBeenCalledWith(
             expect.objectContaining({ owner_id: user.id, twitch_id: user.twitchId, style: DEFAULT_COUNTDOWN_STYLE }), "tx");
         expect(widgetService.setInitialEnabled).toHaveBeenCalledWith("widget-1", user.id, "tx");
-        expect(created.target_at).toBe(COUNTDOWN_TARGET_AT);
+        expect(created.target_at).toBe(config.newYearCountdown.targetAt);
 
         await expect(service.create(user)).rejects.toMatchObject({ status: 400 });
     });
@@ -90,9 +99,9 @@ describe("NewYearCountdownService", () => {
     });
 
     it("gives the overlay no key, and nothing at all when the widget is off", async () => {
-        const config = await service.getOverlayConfig(user.id);
-        expect(config).toMatchObject({ target_at: COUNTDOWN_TARGET_AT, style: DEFAULT_COUNTDOWN_STYLE });
-        expect(JSON.stringify(config)).not.toContain("secret");
+        const overlayConfig = await service.getOverlayConfig(user.id);
+        expect(overlayConfig).toMatchObject({ target_at: config.newYearCountdown.targetAt, style: DEFAULT_COUNTDOWN_STYLE });
+        expect(JSON.stringify(overlayConfig)).not.toContain("secret");
 
         repository.getByOwnerId.mockResolvedValue({ ...countdown, widget: { ...countdown.widget, enabled: false } });
         await expect(service.getOverlayConfig(user.id)).resolves.toBeNull();

@@ -41,6 +41,16 @@ describe("parseConfigValue", () => {
         }
     });
 
+    it("writes a date and time in Thai time, whatever offset it came with", () => {
+        for (const text of ["2027-01-01T00:00:00+07:00", "2026-12-31T17:00:00Z", "2026-12-31T12:00:00-05:00"]) {
+            expect(parseConfigValue(definitionOf("datetime"), text)).toBe("2027-01-01T00:00:00+07:00");
+        }
+    });
+
+    it.each(["2027-01-01", "2027-01-01T00:00:00", "2027-02-31T00:00:00+07:00", "tomorrow"])("refuses the date and time %s", (text) => {
+        expect(() => parseConfigValue(definitionOf("datetime"), text)).toThrow(InvalidConfigValueError);
+    });
+
     it("removes the line break that comes along when a secret is pasted", () => {
         expect(parseConfigValue(definitionOf("secret"), "s3cret\n")).toBe("s3cret");
     });

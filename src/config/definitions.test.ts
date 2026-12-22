@@ -2,7 +2,7 @@ import { CONFIG_DEFINITIONS, CONFIG_SECTIONS } from "./definitions";
 import { getDefaultValue } from "./overrides";
 import { parseConfigValue } from "./parseConfigValue";
 
-const TYPE_OF_FIELD = { integer: "number", decimal: "number", boolean: "boolean", string: "string", url: "string", secret: "string", cron: "string" };
+const TYPE_OF_FIELD = { integer: "number", decimal: "number", boolean: "boolean", string: "string", url: "string", secret: "string", cron: "string", datetime: "string" };
 
 /** Must stay in the environment: the app needs them to boot, or a wrong value locks admins out of this very page. */
 const NEVER_EDITABLE = [
