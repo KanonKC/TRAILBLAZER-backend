@@ -1,6 +1,7 @@
 import { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import ChristmasTreeService, { MAX_ORNAMENT_IMAGE_BYTES } from "@/services/widget/christmasTree/christmasTree.service";
+import config from "@/config";
+import ChristmasTreeService, { maxOrnamentImageBytes } from "@/services/widget/christmasTree/christmasTree.service";
 import { deviceIdSchema, saveOrnamentFieldsSchema } from "./schemas";
 import TLogger, { Layer } from "@/logging/logger";
 import { BadRequestError, TError } from "@/errors";
@@ -25,7 +26,7 @@ export default class ChristmasTreePublicController {
         // @fastify/multipart throws this from toBuffer() once a file passes the size limit
         if ((error as { code?: string }).code === "FST_REQ_FILE_TOO_LARGE") {
             logger.warn({ message: "Uploaded image is too large" });
-            return res.status(413).send({ message: "Image must be at most 2 MB", status: 413 });
+            return res.status(413).send({ message: `Image must be at most ${config.christmasTree.uploadMaxMb} MB`, status: 413 });
         }
         logger.error({ message: "Unexpected error", error: error as Error });
         return res.status(500).send({ message: "Internal Server Error" });
@@ -62,7 +63,7 @@ export default class ChristmasTreePublicController {
             let fields: Record<string, unknown> = {};
             let image: Buffer | undefined;
             if (req.isMultipart()) {
-                for await (const part of req.parts({ limits: { fileSize: MAX_ORNAMENT_IMAGE_BYTES, files: 1 } })) {
+                for await (const part of req.parts({ limits: { fileSize: maxOrnamentImageBytes(), files: 1 } })) {
                     if (part.type === "file") {
                         const buffer = await part.toBuffer();
                         if (buffer.length > 0) image = buffer;

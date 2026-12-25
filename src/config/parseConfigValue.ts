@@ -1,4 +1,5 @@
 import { CronTime } from "cron";
+import { toBangkokTime } from "./bangkokTime";
 import { ConfigDefinition, CRON_TIME_ZONE } from "./definitions";
 import { ConfigValue } from "./overrides";
 
@@ -36,6 +37,12 @@ function parseCron(text: string): string {
     return text;
 }
 
+function parseDateTime(text: string): string {
+    const dateTime = toBangkokTime(text);
+    if (!dateTime) throw new InvalidConfigValueError("Must be a full date and time, such as 2027-01-01T00:00:00+07:00");
+    return dateTime;
+}
+
 /** Turns the text an admin typed (or that is stored in the database) into the type the config object uses. */
 export function parseConfigValue(definition: ConfigDefinition, rawText: string): ConfigValue {
     const text = rawText.trim();
@@ -52,6 +59,8 @@ export function parseConfigValue(definition: ConfigDefinition, rawText: string):
             return parseUrl(definition, text);
         case "cron":
             return parseCron(text);
+        case "datetime":
+            return parseDateTime(text);
         default:
             return text;
     }
