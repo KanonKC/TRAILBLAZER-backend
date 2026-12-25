@@ -20,10 +20,8 @@ export const CHRISTMAS_PRESET_KEYS = [
 ] as const;
 
 export const CHRISTMAS_TREE_EVENT_CHANNEL = "christmas-tree:update";
-export const MAX_ORNAMENTS_PER_TREE = 500;
-export const MAX_ORNAMENT_IMAGE_BYTES = 2 * 1024 * 1024;
-/** Uploads are anonymous and each one is a paid moderation call, so a single tree can only take so many per minute. */
-export const MAX_UPLOADS_PER_MINUTE = 60;
+/** An admin can change the limit while the app runs, so this is a function. */
+export const maxOrnamentImageBytes = () => config.christmasTree.uploadMaxMb * 1024 * 1024;
 export const MIN_SCALE = 0.3;
 export const MAX_SCALE = 3;
 
@@ -110,12 +108,6 @@ export default class ChristmasTreeService {
         return this.getByUserId(userId, transactionId);
     }
 
-    /** Invalidates the old public link; existing ornaments stay on the tree. */
-    async refreshPublicKey(userId: string, transactionId?: string): Promise<ChristmasTreeWidget> {
-        const tree = await this.getByUserId(userId, transactionId);
-        return this.repository.update(tree.id, { public_key: randomBytes(12).toString("hex") }, transactionId);
-    }
-
     async refreshOverlayKey(userId: string, transactionId?: string): Promise<ChristmasTreeWidget> {
         const tree = await this.getByUserId(userId, transactionId);
         return this.repository.update(tree.id, { overlay_key: randomUUID() }, transactionId);
@@ -198,7 +190,7 @@ export default class ChristmasTreeService {
         }
 
         const existing = await this.repository.getOrnamentByDevice(tree.id, request.deviceId, transactionId);
-        if (!existing && (await this.repository.countOrnaments(tree.id, transactionId)) >= MAX_ORNAMENTS_PER_TREE) {
+        if (!existing && (await this.repository.countOrnaments(tree.id, transactionId)) >= config.christmasTree.maxOrnaments) {
             throw new ForbiddenError("This tree is full");
         }
         if (!existing && !request.presetKey && !request.image) {
@@ -219,8 +211,8 @@ export default class ChristmasTreeService {
             if (!type) {
                 throw new BadRequestError("Only PNG, JPEG, WebP or GIF images are allowed");
             }
-            if (request.image.length > MAX_ORNAMENT_IMAGE_BYTES) {
-                throw new BadRequestError("Image must be at most 2 MB");
+            if (request.image.length > maxOrnamentImageBytes()) {
+                throw new BadRequestError(`Image must be at most ${config.christmasTree.uploadMaxMb} MB`);
             }
             await this.assertUploadRate(tree.id);
             const newKey = `christmas-tree/${tree.id}/${randomUUID()}.${type.ext}`;
@@ -272,11 +264,12 @@ export default class ChristmasTreeService {
         return tree;
     }
 
+    /** Uploads are anonymous and each one is a paid moderation call, so a single tree can only take so many per minute. */
     private async assertUploadRate(treeId: string): Promise<void> {
         const key = `christmas-tree:uploads:${treeId}`;
         const count = await redis.incr(key);
         if (count === 1) await redis.expire(key, 60);
-        if (count > MAX_UPLOADS_PER_MINUTE) {
+        if (count > config.christmasTree.uploadsPerMinute) {
             throw new TError({ message: "Too many uploads right now, please try again in a minute", status: 429 });
         }
     }

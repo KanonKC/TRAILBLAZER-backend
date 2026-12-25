@@ -63,13 +63,6 @@ export default class ChristmasTreeController {
         });
     }
 
-    refreshPublicKey(req: FastifyRequest, res: FastifyReply) {
-        return this.handle("refreshPublicKey", req, res, async (userId) => {
-            await this.service.refreshPublicKey(userId, req.id);
-            return { status: 200, body: await this.service.getDetail(userId, req.id) };
-        });
-    }
-
     refreshOverlayKey(req: FastifyRequest, res: FastifyReply) {
         return this.handle("refreshOverlayKey", req, res, async (userId) => {
             await this.service.refreshOverlayKey(userId, req.id);

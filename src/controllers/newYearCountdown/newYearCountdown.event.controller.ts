@@ -1,4 +1,5 @@
 import { FastifyReply, FastifyRequest } from "fastify";
+import config from "@/config";
 import { TError } from "@/errors";
 import { subscriber } from "@/libs/redis";
 import TLogger, { Layer } from "@/logging/logger";
@@ -13,7 +14,7 @@ const HEARTBEAT_MS = 15_000;
 
 type SseRequest = FastifyRequest<{ Params: { userId: string }; Querystring: { key?: string } }>;
 
-/** Sends the overlay its config on connect, then again whenever the streamer changes it. */
+/** Sends the overlay its config on connect, then again whenever the streamer changes it or an admin moves the target time. */
 export default class NewYearCountdownEventController {
     private readonly logger = new TLogger(Layer.EVENT_CONTROLLER);
 
@@ -38,9 +39,15 @@ export default class NewYearCountdownEventController {
         };
         req.raw.on("close", cleanup);
 
+        let sentTargetAt: string | undefined;
         const sendConfig = async () => {
-            const config = await this.service.getOverlayConfig(userId, req.id);
-            if (!closed) res.sse({ event: "config", data: JSON.stringify(config) });
+            const { targetAt } = config.newYearCountdown;
+            const overlayConfig = await this.service.getOverlayConfig(userId, req.id);
+            if (!closed) res.sse({ event: "config", data: JSON.stringify(overlayConfig) });
+            sentTargetAt = targetAt;
+        };
+        const sendChangedConfig = () => {
+            sendConfig().catch((error) => logger.error({ message: "Failed to send changed config", data: { userId }, error }));
         };
 
         logger.info({ message: "SSE connection attempt", data: { userId } });
@@ -71,8 +78,7 @@ export default class NewYearCountdownEventController {
                     res.sseContext.source.end();
                     return;
                 }
-                sendConfig().catch((error) =>
-                    logger.error({ message: "Failed to send changed config", data: { userId }, error }));
+                sendChangedConfig();
             });
             if (closed) return;
 
@@ -80,7 +86,10 @@ export default class NewYearCountdownEventController {
             // After subscribing, so a change saved in between is not missed
             await sendConfig();
             if (closed) return;
-            heartbeat = setInterval(() => res.sse({ event: "heartbeat", data: "{}" }), HEARTBEAT_MS);
+            heartbeat = setInterval(() => {
+                res.sse({ event: "heartbeat", data: "{}" });
+                if (config.newYearCountdown.targetAt !== sentTargetAt) sendChangedConfig();
+            }, HEARTBEAT_MS);
             logger.info({ message: "SSE connected", data: { userId } });
         } catch (error) {
             cleanup();

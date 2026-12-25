@@ -538,10 +538,6 @@ server.post(
   '/api/v1/christmas-tree/refresh-key',
   christmasTreeController.refreshOverlayKey.bind(christmasTreeController)
 );
-server.post(
-  '/api/v1/christmas-tree/refresh-public-key',
-  christmasTreeController.refreshPublicKey.bind(christmasTreeController)
-);
 server.delete(
   '/api/v1/christmas-tree/ornaments/:id',
   christmasTreeController.removeOrnament.bind(christmasTreeController)

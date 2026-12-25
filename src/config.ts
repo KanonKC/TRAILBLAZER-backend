@@ -1,5 +1,6 @@
 import type Configurations from "@/config/index";
 import { configDotenv } from "dotenv";
+import { toBangkokTime } from "./config/bangkokTime";
 import { Environment, makeEnvironment } from "./constants/environment";
 
 configDotenv()
@@ -10,6 +11,10 @@ function numberFromEnv(name: string, fallback: number): number {
     const raw = process.env[name]?.trim();
     const value = Number(raw);
     return raw && Number.isFinite(value) ? value : fallback;
+}
+
+function dateTimeFromEnv(name: string, fallback: string): string {
+    return toBangkokTime(process.env[name]?.trim() ?? "") ?? fallback;
 }
 
 /**
@@ -123,6 +128,14 @@ const config: Configurations = {
         videoMaxMb: numberFromEnv("REACTIVE_REWARD_VIDEO_MAX_MB", 20),
         maxMediaSeconds: numberFromEnv("REACTIVE_REWARD_MAX_MEDIA_SECONDS", 30),
         redemptionDedupeHours: numberFromEnv("REACTIVE_REWARD_REDEMPTION_DEDUPE_HOURS", 24)
+    },
+    christmasTree: {
+        maxOrnaments: numberFromEnv("CHRISTMAS_TREE_MAX_ORNAMENTS", 500),
+        uploadMaxMb: numberFromEnv("CHRISTMAS_TREE_UPLOAD_MAX_MB", 2),
+        uploadsPerMinute: numberFromEnv("CHRISTMAS_TREE_UPLOADS_PER_MINUTE", 60)
+    },
+    newYearCountdown: {
+        targetAt: dateTimeFromEnv("NEW_YEAR_COUNTDOWN_TARGET_AT", "2027-01-01T00:00:00+07:00")
     },
     overlayQueue: {
         gapMs: numberFromEnv("OVERLAY_QUEUE_GAP_MS", 2_000),
