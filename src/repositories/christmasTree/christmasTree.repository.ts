@@ -49,9 +49,16 @@ export default class ChristmasTreeRepository {
         }
     }
 
+    /**
+     * Viewer links end in the streamer's Twitch id. Links made before that end in `public_key` and must keep working.
+     * The two cannot be mixed up: a Twitch id is a short number, a public key is 24 hex characters.
+     */
     async getByPublicKey(publicKey: string, transactionId?: string): Promise<ChristmasTreeWidget | null> {
         try {
-            return await prisma.christmasTree.findUnique({ where: { public_key: publicKey }, include });
+            return await prisma.christmasTree.findFirst({
+                where: { OR: [{ widget: { twitch_id: publicKey } }, { public_key: publicKey }] },
+                include,
+            });
         } catch (error) {
             logger.setContext("repository.christmasTree.getByPublicKey", transactionId).error({ message: "getByPublicKey failed", error: error as Error });
             throw error;
