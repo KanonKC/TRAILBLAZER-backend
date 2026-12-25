@@ -110,12 +110,6 @@ export default class ChristmasTreeService {
         return this.getByUserId(userId, transactionId);
     }
 
-    /** Invalidates the old public link; existing ornaments stay on the tree. */
-    async refreshPublicKey(userId: string, transactionId?: string): Promise<ChristmasTreeWidget> {
-        const tree = await this.getByUserId(userId, transactionId);
-        return this.repository.update(tree.id, { public_key: randomBytes(12).toString("hex") }, transactionId);
-    }
-
     async refreshOverlayKey(userId: string, transactionId?: string): Promise<ChristmasTreeWidget> {
         const tree = await this.getByUserId(userId, transactionId);
         return this.repository.update(tree.id, { overlay_key: randomUUID() }, transactionId);
