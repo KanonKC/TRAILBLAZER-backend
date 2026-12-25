@@ -7,7 +7,6 @@ export interface CreateChristmasTree {
 
 export interface UpdateChristmasTree {
     accepting?: boolean;
-    public_key?: string;
     overlay_key?: string;
 }
 
