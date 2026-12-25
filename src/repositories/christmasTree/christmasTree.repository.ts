@@ -50,13 +50,22 @@ export default class ChristmasTreeRepository {
     }
 
     /**
-     * Viewer links end in the streamer's Twitch id. Links made before that end in `public_key` and must keep working.
-     * The two cannot be mixed up: a Twitch id is a short number, a public key is 24 hex characters.
+     * Viewer links end in the streamer's Twitch username. Links handed out earlier end in the Twitch id or in
+     * `public_key`, and must keep working. A username can be all digits and so equal someone else's Twitch id, which
+     * is why the forms are tried in order, starting with the one shown today.
      */
     async getByPublicKey(publicKey: string, transactionId?: string): Promise<ChristmasTreeWidget | null> {
         try {
-            return await prisma.christmasTree.findFirst({
-                where: { OR: [{ widget: { twitch_id: publicKey } }, { public_key: publicKey }] },
+            const key = publicKey.toLowerCase();
+            const byUsername = await prisma.christmasTree.findFirst({
+                where: { widget: { owner: { username: { equals: key } } } },
+                // A freed username can be taken by a new streamer while the old owner's row still has it until their
+                // next login, so the account seen most recently wins
+                orderBy: { widget: { owner: { updated_at: "desc" } } },
+                include,
+            });
+            return byUsername ?? await prisma.christmasTree.findFirst({
+                where: { OR: [{ widget: { twitch_id: key } }, { public_key: key }] },
                 include,
             });
         } catch (error) {
