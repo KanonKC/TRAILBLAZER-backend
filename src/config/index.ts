@@ -103,6 +103,15 @@ export default interface Configurations {
         maxMediaSeconds: number;
         redemptionDedupeHours: number;
     }
+    christmasTree: {
+        maxOrnaments: number;
+        uploadMaxMb: number;
+        uploadsPerMinute: number;
+    }
+    newYearCountdown: {
+        /** ISO date and time in Thai time, e.g. 2027-01-01T00:00:00+07:00. */
+        targetAt: string;
+    }
     overlayQueue: {
         gapMs: number;
         maxItems: number;

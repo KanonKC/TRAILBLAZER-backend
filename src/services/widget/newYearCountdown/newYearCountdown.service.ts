@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import config from "@/config";
 import { BadRequestError, NotFoundError } from "@/errors";
 import { publisher } from "@/libs/redis";
 import TLogger, { Layer } from "@/logging/logger";
@@ -8,9 +9,6 @@ import { WidgetTypeSlug } from "@/services/constant";
 import WidgetService from "../widget.service";
 import { UpdateNewYearCountdownServiceRequest } from "./request";
 import { DEFAULT_COUNTDOWN_STYLE } from "./style";
-
-/** Midnight on 1 January 2027, Thailand time. */
-export const COUNTDOWN_TARGET_AT = "2027-01-01T00:00:00+07:00";
 
 export const COUNTDOWN_CHANNEL = "new-year-countdown:changed";
 
@@ -111,7 +109,7 @@ export default class NewYearCountdownService {
         return {
             style: countdown.style,
             finished_message: countdown.finished_message,
-            target_at: COUNTDOWN_TARGET_AT,
+            target_at: config.newYearCountdown.targetAt,
             server_time: new Date().toISOString(),
         };
     }
@@ -124,7 +122,7 @@ export default class NewYearCountdownService {
     }
 
     private withTarget(countdown: NewYearCountdownWidget): NewYearCountdownConfig {
-        return { ...countdown, target_at: COUNTDOWN_TARGET_AT };
+        return { ...countdown, target_at: config.newYearCountdown.targetAt };
     }
 
     /** The change is already saved, so a Redis failure must not fail the request: overlays catch up when they reconnect. */

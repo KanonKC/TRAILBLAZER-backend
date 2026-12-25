@@ -1,4 +1,4 @@
-import ChristmasTreeService, { MAX_ORNAMENTS_PER_TREE, MAX_UPLOADS_PER_MINUTE } from "./christmasTree.service";
+import ChristmasTreeService from "./christmasTree.service";
 import redis, { publisher } from "@/libs/redis";
 import s3 from "@/libs/awsS3";
 import config from "@/config";
@@ -12,7 +12,10 @@ jest.mock("@/libs/awsS3", () => ({
     __esModule: true,
     default: { uploadFile: jest.fn(), deleteFile: jest.fn(), getSignedURL: jest.fn(), getFile: jest.fn() },
 }));
-jest.mock("@/config", () => ({ __esModule: true, default: { sightengine: { apiUser: "user" } } }));
+jest.mock("@/config", () => ({
+    __esModule: true,
+    default: { sightengine: { apiUser: "user" }, christmasTree: { maxOrnaments: 3, uploadMaxMb: 1, uploadsPerMinute: 4 } },
+}));
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
 const tree = { id: "tree-1", public_key: "pub", accepting: true, widget_id: "w-1", widget: { owner_id: "owner-1" } };
@@ -96,14 +99,20 @@ describe("ChristmasTreeService", () => {
             expect(publisher.publish).not.toHaveBeenCalled();
         });
 
+        it("refuses a picture over the configured size", async () => {
+            const tooLarge = Buffer.concat([PNG, Buffer.alloc(1024 * 1024)]);
+            await expect(service.saveOrnament(request({ image: tooLarge }))).rejects.toThrow("at most 1 MB");
+            expect(s3.uploadFile).not.toHaveBeenCalled();
+        });
+
         it("limits uploads per tree", async () => {
-            (redis.incr as jest.Mock).mockResolvedValue(MAX_UPLOADS_PER_MINUTE + 1);
+            (redis.incr as jest.Mock).mockResolvedValue(config.christmasTree.uploadsPerMinute + 1);
             await expect(service.saveOrnament(request({ image: PNG }))).rejects.toMatchObject({ status: 429 });
             expect(s3.uploadFile).not.toHaveBeenCalled();
         });
 
         it("a full tree refuses new devices but still lets existing ones edit", async () => {
-            repository.countOrnaments.mockResolvedValue(MAX_ORNAMENTS_PER_TREE);
+            repository.countOrnaments.mockResolvedValue(config.christmasTree.maxOrnaments);
             await expect(service.saveOrnament(request({ presetKey: "star" }))).rejects.toMatchObject({ status: 403 });
             repository.getOrnamentByDevice.mockResolvedValue(ornament());
             await expect(service.saveOrnament(request())).resolves.toMatchObject({ x: 0.4 });

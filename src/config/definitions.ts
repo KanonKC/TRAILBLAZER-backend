@@ -7,7 +7,7 @@ type LeafPath<T> = {
 
 export type ConfigPath = LeafPath<Configurations>;
 
-export type ConfigFieldType = "string" | "url" | "secret" | "integer" | "decimal" | "boolean" | "cron";
+export type ConfigFieldType = "string" | "url" | "secret" | "integer" | "decimal" | "boolean" | "cron" | "datetime";
 
 export interface ConfigSection {
     id: string;
@@ -45,6 +45,8 @@ export const CONFIG_SECTIONS: readonly ConfigSection[] = [
     { id: "random-dbd-perk", title: "Random DBD Perk", description: "Update these when Dead by Daylight adds perks." },
     { id: "reactive-reward", title: "Reactive Reward" },
     { id: "random-pool", title: "Random Pool" },
+    { id: "christmas-tree", title: "Christmas Tree", description: "Limits of the public page where viewers decorate a streamer's tree." },
+    { id: "new-year-countdown", title: "New Year Countdown" },
     { id: "overlay-queue", title: "Overlay Queue", description: "Pacing of the items shown on stream overlays." },
     { id: "recap", title: "Recap" },
     { id: "uploads", title: "Upload Links" },
@@ -103,6 +105,12 @@ export const CONFIG_DEFINITIONS: readonly ConfigDefinition[] = [
     { key: "REACTIVE_REWARD_REDEMPTION_DEDUPE_HOURS", section: "reactive-reward", path: "reactiveReward.redemptionDedupeHours", type: "integer", min: 1, max: 168, label: "Ignore a repeated redemption for", unit: "hours" },
 
     { key: "RANDOM_POOL_UPLOAD_MAX_MB", section: "random-pool", path: "randomPool.uploadMaxMb", type: "integer", min: 1, max: 100, label: "Largest upload", unit: "MB", description: "The dashboard also stops files over 2 MB on its own, so a higher number needs a dashboard change too." },
+
+    { key: "CHRISTMAS_TREE_MAX_ORNAMENTS", section: "christmas-tree", path: "christmasTree.maxOrnaments", type: "integer", min: 1, max: 5000, label: "Decorations per tree", unit: "decorations", description: "A full tree takes no new viewers. Those already on it can still edit theirs." },
+    { key: "CHRISTMAS_TREE_UPLOAD_MAX_MB", section: "christmas-tree", path: "christmasTree.uploadMaxMb", type: "integer", min: 1, max: 20, label: "Largest upload", unit: "MB", description: "The page also stops pictures over 2 MB on its own, so a higher number needs a frontend change too." },
+    { key: "CHRISTMAS_TREE_UPLOADS_PER_MINUTE", section: "christmas-tree", path: "christmasTree.uploadsPerMinute", type: "integer", min: 1, max: 1000, label: "Uploads per tree each minute", unit: "uploads", description: "Every upload is a paid Sightengine check." },
+
+    { key: "NEW_YEAR_COUNTDOWN_TARGET_AT", section: "new-year-countdown", path: "newYearCountdown.targetAt", type: "datetime", label: "Counts down to", description: "Thai time, the same for every streamer. Overlays that are open follow within a minute or so. The dashboard text that says 1 January 2027 does not change." },
 
     { key: "OVERLAY_QUEUE_GAP_MS", section: "overlay-queue", path: "overlayQueue.gapMs", type: "integer", min: 0, max: 60_000, label: "Pause between two items", unit: "ms" },
     { key: "OVERLAY_QUEUE_MAX_ITEMS", section: "overlay-queue", path: "overlayQueue.maxItems", type: "integer", min: 1, max: 10_000, label: "Items waiting per widget", unit: "items", description: "Events past this number are dropped." },
