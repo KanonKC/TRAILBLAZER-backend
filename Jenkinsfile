@@ -11,7 +11,7 @@ pipeline {
         git "Default"
     }
     agent {
-        label "stargaze-builder"
+        label "aona-builder"
     }
     environment {
         ENV_FILE=credentials("trailblazer-${params.Environment}")
