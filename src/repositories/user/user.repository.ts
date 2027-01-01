@@ -88,6 +88,7 @@ export default class UserRepository {
                 { username: { contains: search, mode: "insensitive" } },
                 { display_name: { contains: search, mode: "insensitive" } },
                 { id: { contains: search, mode: "insensitive" } },
+                { twitch_id: { contains: search } },
             ];
         }
 
